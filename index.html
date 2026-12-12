@@ -22,7 +22,7 @@
       <h1 class="logo">うたトレ</h1>
     </header>
     <nav class="menu">
-      <button class="row" id="btnSong" type="button"><i>01</i><span class="row__t"><b>曲に合わせて歌う</b><small>スピーカーで曲を流して、そのまま歌う</small></span><span class="row__r"><small>音程</small><em id="recSong"></em></span></button>
+      <button class="row" id="btnSong" type="button"><i>01</i><span class="row__t"><b>曲に合わせて歌う</b><small>YouTubeやスピーカーの曲で、そのまま歌う</small></span><span class="row__r"><small>音程</small><em id="recSong"></em></span></button>
       <button class="row" id="btnStart" type="button"><i>02</i><span class="row__t"><b>音を合わせる</b><small>お手本と同じ高さの声を出す</small></span><span class="row__r"><small>音程のきそ</small><em id="recMatch"></em></span></button>
       <button class="row" id="btnSteady" type="button"><i>03</i><span class="row__t"><b>まっすぐのばす</b><small>声をゆらさずに、長くのばす</small></span><span class="row__r"><small>安定感</small><em id="recSteady"></em></span></button>
       <button class="row" id="btnRhythm" type="button"><i>04</i><span class="row__t"><b>リズムに乗る</b><small>音に合わせて画面をタップする</small></span><span class="row__r"><small>リズム感</small><em id="recRhythm"></em></span></button>
@@ -71,6 +71,38 @@
     </div>
   </section>
 
+  <section class="scr" id="scr-songsrc" hidden>
+    <div class="bar"><p class="step">曲に合わせて歌う</p></div>
+    <h2 class="ask">曲をどこから流す？</h2>
+    <nav class="menu menu--src">
+      <button class="row" id="btnSrcYt" type="button"><i>A</i><span class="row__t"><b>YouTubeの動画</b><small>リンクをはるだけ。この端末1台で歌える</small></span><span class="row__r"></span></button>
+      <button class="row" id="btnSrcOther" type="button"><i>B</i><span class="row__t"><b>べつの機器</b><small>テレビやスピーカーで流す曲に合わせる</small></span><span class="row__r"></span></button>
+    </nav>
+    <div class="btns btns--col">
+      <button class="btn btn--ghost" id="btnSrcBack" type="button">もどる</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-yt" hidden>
+    <div class="bar"><p class="step">YouTubeの動画で歌う</p></div>
+    <h2 class="ask">動画のリンクをはる</h2>
+    <div class="field">
+      <input id="ytUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/…" aria-label="YouTubeのリンク">
+      <button class="btn" id="btnYtPaste" type="button">はりつけ</button>
+    </div>
+    <p class="err" id="ytErr" hidden></p>
+    <p class="hint">YouTubeで「共有」→「コピー」を選ぶと、リンクをコピーできます。カラオケ動画がおすすめです。イヤホンではなく、スピーカーで流してください。</p>
+    <div class="picks" id="ytPicksBox" hidden>
+      <p class="step">前に歌った動画</p>
+      <div id="ytPicks"></div>
+    </div>
+    <p class="fine">動画はYouTubeから流れます（広告が入ることがあります）。声はどこにも送りません。</p>
+    <div class="btns btns--col">
+      <button class="btn btn--main" id="btnYtGo" type="button">この動画で歌う</button>
+      <button class="btn btn--ghost" id="btnYtBack" type="button">もどる</button>
+    </div>
+  </section>
+
   <section class="scr" id="scr-songtip" hidden>
     <div class="bar"><p class="step">曲に合わせて歌う</p></div>
     <h2 class="ask">じゅんびは3つ</h2>
@@ -90,7 +122,8 @@
       <div><p class="step">曲に合わせて歌う</p><p class="state" id="songState">曲を聞いています</p></div>
       <p class="num" id="songNum"><b id="songPct">–</b><span>%</span></p>
     </div>
-    <div class="lane"><canvas id="songLane"></canvas></div>
+    <div class="yt" id="ytBox" hidden></div>
+    <div class="lane" id="songLaneBox"><canvas id="songLane"></canvas></div>
     <p class="say" id="songSay">曲を流して、歌ってみよう</p>
     <div class="btns">
       <button class="btn" id="btnSongEnd" type="button">おわる</button>
@@ -163,6 +196,7 @@
 <script src="js/pitch.js"></script>
 <script src="js/song.js"></script>
 <script src="js/train.js"></script>
+<script src="js/ytlink.js"></script>
 <script src="js/app.js"></script>
 <script src="js/songui.js"></script>
 <script src="js/modes.js"></script>

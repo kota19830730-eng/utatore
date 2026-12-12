@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>うたトレ：ブラウザの 音で 高さの 検査</title>
+<pre id="log">running</pre>
+<script src="../js/pitch.js"></script>
+<script>
+// ブラウザが 作った 音（のこぎり波・三角波・ゆれる 声）を はかって、ずれを セントで 出す。
+// headless では 本物の 音の 時計が 進まない ので、OfflineAudioContext で 作る。
+(async function () {
+  const P = UTPitch, out = [];
+  let worst = 0, fails = 0;
+  for (const sr of [44100, 48000]) {
+    for (const type of ['sawtooth', 'triangle', 'square']) {
+      for (let m = 41; m <= 80; m += 3.5) {
+        const hz = P.toHz(m);
+        const oc = new OfflineAudioContext(1, sr, sr);
+        const o = oc.createOscillator(); o.type = type; o.frequency.value = hz;
+        const g = oc.createGain(); g.gain.value = 0.2;
+        o.connect(g); g.connect(oc.destination); o.start();
+        const b = await oc.startRendering();
+        const r = P.detect(b.getChannelData(0).slice(20000, 22048), sr);
+        const c = r ? Math.abs(1200 * Math.log2(r.hz / hz)) : 999;
+        worst = Math.max(worst, c);
+        if (c > 10) { fails++; out.push('FAIL ' + sr + ' ' + type + ' ' + hz.toFixed(1) + ' → ' + (r ? r.hz.toFixed(1) : 'null')); }
+      }
+    }
+  }
+  out.push('worst=' + worst.toFixed(2) + ' cents ' + (fails ? fails + ' failure(s)' : 'ALL OK'));
+  document.getElementById('log').textContent = out.join('\n');
+})();
+</script>

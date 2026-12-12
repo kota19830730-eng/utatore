@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef4f1">
+<title>うたトレ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+
+  <section class="scr" id="scr-home">
+    <div class="home__top">
+      <h1 class="logo">うたトレ</h1>
+      <p class="lead">声の 高さが 目で 見える、歌の れんしゅう</p>
+    </div>
+    <div class="home__wave" aria-hidden="true"><canvas id="homeWave"></canvas></div>
+    <div class="home__bottom">
+      <button class="btn btn--main btn--menu" id="btnSong" type="button"><b>曲に 合わせて 歌う</b><span>スピーカーで 曲を ながして 歌うと、音が 合って いるか わかる</span></button>
+      <button class="btn btn--menu" id="btnStart" type="button"><b>1つの 音を 合わせる</b><span>お手本と 同じ 高さの 声を 出す、きその れんしゅう</span></button>
+      <p class="fine">マイクで 声の 高さを はかります。声も 曲も この 端末の 中だけで つかい、外には 送りません。</p>
+      <p class="fine fine--err" id="micErr" hidden></p>
+      <p class="fine" id="verTxt"></p>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-range" hidden>
+    <p class="step">じゅんび</p>
+    <h2 class="ask">らくな 声で<br>「あー」と のばしてね</h2>
+    <div class="ring" id="ring"><div class="ring__in"><span id="ringTxt">まってるよ</span></div></div>
+    <p class="hint" id="rangeHint">声の 高さに 合わせて、お手本を きめるよ</p>
+    <button class="btn btn--ghost" id="btnRangeBack" type="button">もどる</button>
+  </section>
+
+  <section class="scr" id="scr-match" hidden>
+    <div class="bar">
+      <p class="step" id="roundTxt">1 / 5</p>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="lane"><canvas id="lane"></canvas>
+      <span class="lane__lbl lane__lbl--hi">高い</span>
+      <span class="lane__lbl lane__lbl--lo">ひくい</span>
+    </div>
+    <p class="say" id="say">きいてね</p>
+    <div class="hold"><div class="hold__fill" id="holdFill"></div></div>
+    <div class="btns">
+      <button class="btn btn--sub" id="btnHear" type="button">お手本を きく</button>
+      <button class="btn btn--ghost" id="btnSkip" type="button">つぎの 音へ</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-result" hidden>
+    <p class="step">けっか</p>
+    <h2 class="ask" id="resHead"></h2>
+    <ul class="res" id="resList"></ul>
+    <p class="hint" id="resHint"></p>
+    <div class="btns btns--col">
+      <button class="btn btn--main" id="btnAgain" type="button">もう いちど</button>
+      <button class="btn btn--ghost" id="btnRange" type="button">声の 高さを はかり直す</button>
+      <button class="btn btn--ghost" id="btnHome1" type="button">はじめの 画面へ</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-songtip" hidden>
+    <p class="step">曲に 合わせて 歌う</p>
+    <h2 class="ask">じゅんびは 3つ</h2>
+    <ol class="tips">
+      <li><b>べつの 機器で 曲を ながす</b><span>テレビ・パソコン・スピーカーなど。音は ふつうの 大きさで</span></li>
+      <li><b>スマホを マイクのように もつ</b><span>口から こぶし 1つぶん。声が 曲より 大きく 入るように</span></li>
+      <li><b>曲が はじまったら 歌う</b><span>さいしょの 10秒ほどで 曲の キーを 聞きとるよ</span></li>
+    </ol>
+    <div class="btns btns--col">
+      <button class="btn btn--main" id="btnSongGo" type="button">はじめる</button>
+      <button class="btn btn--ghost" id="btnSongBack" type="button">もどる</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-song" hidden>
+    <div class="bar">
+      <p class="step" id="songState">曲を 聞いて いるよ…</p>
+      <p class="pct"><b id="songPct">–</b><span>% 合ってる</span></p>
+    </div>
+    <div class="lane"><canvas id="songLane"></canvas></div>
+    <p class="say" id="songSay">曲を ながして、歌って みよう</p>
+    <div class="btns">
+      <button class="btn btn--sub" id="btnSongEnd" type="button">おわる</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-songres" hidden>
+    <p class="step">けっか</p>
+    <h2 class="ask" id="sresHead"></h2>
+    <div class="sres">
+      <div class="sres__row"><span>ちょうど 合ってた</span><b id="sresOk"></b></div>
+      <div class="sres__row"><span>すこし 高かった</span><b id="sresSharp"></b></div>
+      <div class="sres__row"><span>すこし ひくかった</span><b id="sresFlat"></b></div>
+      <div class="sres__row"><span>曲の キーに ない 音</span><b id="sresOut"></b></div>
+    </div>
+    <div class="chart" id="sresChart" aria-label="時間ごとの 合ってた わりあい"></div>
+    <p class="hint" id="sresHint"></p>
+    <p class="fine">正解の 楽譜は つかわず、曲の キー（音階）に 合った 高さで 歌えて いるかを 見て います。メロディそのものが 合って いるかは はかれません。</p>
+    <div class="btns btns--col">
+      <button class="btn btn--main" id="btnSongAgain" type="button">もう いちど 歌う</button>
+      <button class="btn btn--ghost" id="btnHome2" type="button">はじめの 画面へ</button>
+    </div>
+  </section>
+
+</main>
+<script src="js/pitch.js"></script>
+<script src="js/song.js"></script>
+<script src="js/app.js"></script>
+<script src="js/songui.js"></script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>

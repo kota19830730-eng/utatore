@@ -44,13 +44,13 @@ function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) *
 function cov(d, r, px) { return Math.max(0, Math.min(1, (r - d) / px + 0.5)); }
 
 function colorAt(x, y, px) {
-  let c = [20, 48, 58];                                             // 地（--panel）
-  if (y > 0.44 && y < 0.56) c = [27, 96, 84];                       // 合ってる 帯
-  [0.2, 0.32, 0.68, 0.8].forEach(function (gy) { if (Math.abs(y - gy) < 0.003) c = mix(c, [255, 255, 255], 0.12); });
-  c = mix(c, [242, 118, 46], cov(distLine(x, y), 0.03, px));        // 声の 線（--voice）
+  let c = [14, 17, 20];                                             // 地（--bg）
+  if (y > 0.44 && y < 0.56) c = [22, 44, 40];                       // 合ってる 帯
+  [0.2, 0.32, 0.68, 0.8].forEach(function (gy) { if (Math.abs(y - gy) < 0.003) c = mix(c, [255, 255, 255], 0.09); });
+  c = mix(c, [240, 164, 55], cov(distLine(x, y), 0.026, px));       // 声の 線（--amber）
   const dd = Math.hypot(x - END[0], y - END[1]);
-  c = mix(c, [255, 255, 255], cov(dd, 0.085, px));                  // 点の 白い ふち
-  c = mix(c, [46, 208, 142], cov(dd, 0.062, px));                   // 点
+  c = mix(c, [14, 17, 20], cov(dd, 0.085, px));                     // 点の まわりを あける
+  c = mix(c, [95, 211, 154], cov(dd, 0.062, px));                   // 点
   return c;
 }
 

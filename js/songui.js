@@ -1,12 +1,12 @@
-/* うたトレ：曲に 合わせて 歌う 画面（計算は song.js）。
-   べつの スピーカーで 曲を ながし、スマホを 口の 近くで もって 歌う。正解の 楽譜は ない ので、
-   「曲の キー（音階）の 音に ±35 セントで 乗って いるか」を その場で 色で 見せる。
-   テスト用：#sim=song:ok／song:off／song:res（にせの 声で 画面を 出す） */
+/* うたトレ：曲に合わせて歌う画面（計算は song.js）。
+   べつのスピーカーで曲をながし、スマホを口の近くでもって歌う。正解の楽譜はないので、
+   「曲のキー（音階）の音に ±35 セントで乗っているか」をその場で色で見せる。
+   テスト用：#sim=song:ok／song:off／song:res（にせの声で画面を出す） */
 (function () {
   'use strict';
   const A = window.UTApp, $ = A.$, SG = window.UTSong;
-  const SEG_MS = 10000;      // けっかの グラフ：10 秒ごと
-  const MIN_SUNG_MS = 5000;  // これより 声が 少ない ときは けっかを 出さない
+  const SEG_MS = 10000;      // けっかのグラフ：10 秒ごと
+  const MIN_SUNG_MS = 5000;  // これより声が少ないときはけっかを出さない
   let eng = null, T = null, lock = null;
   const cv = $('songLane');
   let lw = 0, lh = 0, dpr = 1;
@@ -15,8 +15,8 @@
     eng = new SG.Engine(A.sampleRate());
     T = { at: A.now(), sung: 0, ok: 0, sharp: 0, flat: 0, out: 0, segs: [], trail: [], center: null, last: null, keyAt: 0 };
     $('songPct').textContent = '–';
-    $('songState').textContent = '曲を 聞いて いるよ…';
-    say('曲を ながして、歌って みよう', '');
+    $('songState').textContent = '曲を聞いています';
+    say('曲を流して、歌ってみよう', '');
     A.show('song');
     requestAnimationFrame(size);
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
@@ -24,7 +24,7 @@
   function stop() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
   function say(t, cls) { const el = $('songSay'); if (el.textContent !== t) el.textContent = t; el.className = 'say' + (cls ? ' ' + cls : ''); }
 
-  // テスト用の にせの 声
+  // テスト用のにせの声
   function fake(t) {
     const e = (t - T.at) / 1000, mode = A.sim.slice(5);
     const mel = [60, 62, 64, 65, 67, 65, 64, 62];
@@ -46,7 +46,8 @@
     if (A.sim.indexOf('song') === 0) r = fake(t);
     else { const b = A.frame(); if (!b) return; r = eng.push(b, dt); }
     T.last = r;
-    if (r.keyKnown && !T.keyAt) { T.keyAt = t; $('songState').textContent = 'キーが わかったよ'; }
+    $('songNum').classList.toggle('is-ok', !!r.ok);
+    if (r.keyKnown && !T.keyAt) { T.keyAt = t; $('songState').textContent = 'キーがわかりました'; }
     T.trail.push({ t: t, m: r.voiced ? r.midi : null, ok: r.ok });
     while (T.trail.length && t - T.trail[0].t > 6000) T.trail.shift();
     if (r.voiced) {
@@ -59,10 +60,10 @@
       else if (r.cents > 0) T.sharp += dt;
       else T.flat += dt;
       T.center = T.center == null ? r.midi : T.center + (r.midi - T.center) * Math.min(1, dt / 1500);
-      if (r.ok) say('いいね！ 合ってるよ', 'is-ok');
-      else if (!r.inScale) say(r.cents > 0 ? 'となりの 音に ずれてるよ。すこし ひくく' : 'となりの 音に ずれてるよ。すこし 高く', '');
-      else say(r.cents > 0 ? 'ちょっと 高い' : 'ちょっと ひくい', '');
-    } else if (T.sung < 500) say('曲を ながして、歌って みよう', '');
+      if (r.ok) say('合っている', 'is-ok');
+      else if (!r.inScale) say(r.cents > 0 ? 'となりの音にずれている。少しひくく' : 'となりの音にずれている。少し高く', '');
+      else say(r.cents > 0 ? '少し高い' : '少しひくい', '');
+    } else if (T.sung < 500) say('曲を流して、歌ってみよう', '');
     if (T.sung > 1500) $('songPct').textContent = Math.round(T.ok / T.sung * 100);
     draw();
   };
@@ -75,7 +76,8 @@
     draw();
   }
   function draw() {
-    if (!lw || !T || A.screen() !== 'song') return;
+    if (!T || A.screen() !== 'song') return;
+    if (!lw || Math.abs(cv.clientWidth - lw) > 1 || Math.abs(cv.clientHeight - lh) > 1) { const r0 = cv.getBoundingClientRect(); if (!r0.width) return; dpr = Math.min(3, window.devicePixelRatio || 1); lw = r0.width; lh = r0.height; cv.width = Math.round(lw * dpr); cv.height = Math.round(lh * dpr); }
     const c = cv.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lw, lh);
@@ -83,41 +85,42 @@
     const row = lh / (span * 2 + 1);
     const yOf = function (m) { return lh / 2 - (m - center) * row; };
     const scale = A.sim.indexOf('song') === 0 ? (T.last && T.last.keyKnown ? [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1] : null) : eng.scale();
-    // 音の 段：曲の キーに ある 音は 明るい 帯（まん中 ±35 セントが 合ってる はんい）
+    // 音の段：曲のキーにある音は明るい帯（まん中 ±35 セントが合ってるはんい）
     const lo = Math.floor(center - span - 1), hi = Math.ceil(center + span + 1);
-    c.font = '800 12px ' + getComputedStyle(document.body).fontFamily;
+    c.font = '500 11px ' + getComputedStyle(document.body).fontFamily;
     c.textBaseline = 'middle'; c.textAlign = 'left';
     for (let n = lo; n <= hi; n++) {
       const y = yOf(n), pc = ((n % 12) + 12) % 12;
       const on = !scale || scale[pc];
       if (on) {
-        c.fillStyle = scale ? 'rgba(34,190,128,.20)' : 'rgba(255,255,255,.07)';
+        c.fillStyle = scale ? 'rgba(95,211,154,.10)' : 'rgba(255,255,255,.035)';
         c.fillRect(0, y - row * 0.35, lw, row * 0.7);
-        if (scale) { c.fillStyle = 'rgba(255,255,255,.45)'; c.fillText(SG.NAMES[pc], 10, y); }
+        if (scale) { c.fillStyle = '#5d656c'; c.fillText(SG.NAMES[pc], 22, y); }
       }
     }
-    // 声の あと（合ってる＝みどり・ずれてる＝オレンジ）
+    // 声のあと（合ってる＝みどり・ずれてる＝オレンジ）
     const bx = lw * 0.72, t = A.now(), pxPerMs = bx / 6000;
-    c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
     let prev = null;
     T.trail.forEach(function (p) {
       if (p.m == null) { prev = null; return; }
       const x = bx - (t - p.t) * pxPerMs, y = yOf(p.m);
       if (prev && Math.abs(p.m - prev.m) < 1.5) {
-        c.strokeStyle = p.ok ? '#2fd08f' : '#f2762e';
+        c.strokeStyle = p.ok ? '#5fd39a' : '#f0a437';
         c.beginPath(); c.moveTo(prev.x, prev.y); c.lineTo(x, y); c.stroke();
       } else {
-        c.fillStyle = p.ok ? '#2fd08f' : '#f2762e';
-        c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = p.ok ? '#5fd39a' : '#f0a437';
+        c.beginPath(); c.arc(x, y, 1.5, 0, Math.PI * 2); c.fill();
       }
       prev = { x: x, y: y, m: p.m };
     });
     const r = T.last;
     if (r && r.voiced) {
       const y = yOf(r.midi);
-      c.fillStyle = r.ok ? '#2fd08f' : '#f2762e';
-      c.beginPath(); c.arc(bx, y, 14, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = r.ok ? '#5fd39a' : '#f0a437';
+      if (r.ok) { c.shadowColor = '#5fd39a'; c.shadowBlur = 20; }
+      c.beginPath(); c.arc(bx, y, 8, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0;
     }
   }
 
@@ -128,12 +131,12 @@
     if (!t) { A.show('home'); return; }
     const few = t.sung < MIN_SUNG_MS;
     const rate = t.sung ? t.ok / t.sung : 0;
-    $('sresHead').textContent = few ? '声が あまり 入らなかったよ' : '合ってた 時間 ' + Math.round(rate * 100) + '%';
+    $('sresHead').textContent = few ? '声があまり入りませんでした' : '合っていた時間 ' + Math.round(rate * 100) + '%';
     $('sresOk').textContent = few ? '–' : pct(t.ok, t.sung);
     $('sresSharp').textContent = few ? '–' : pct(t.sharp, t.sung);
     $('sresFlat').textContent = few ? '–' : pct(t.flat, t.sung);
     $('sresOut').textContent = few ? '–' : pct(t.out, t.sung);
-    // 10 秒ごとの 棒（声が 1 秒 いじょう 入った ところだけ）
+    // 10 秒ごとの棒（声が 1 秒いじょう入ったところだけ）
     const ch = $('sresChart'); ch.innerHTML = '';
     let worst = null;
     t.segs.forEach(function (s, i) {
@@ -150,17 +153,17 @@
     });
     ch.hidden = few || t.segs.length < 2;
     let hint;
-    if (few) hint = 'スマホを 口に 近づけて、曲より 声が 大きく 入るように して みてね。曲の 音が 大きすぎる ときは 少し 下げよう。';
+    if (few) hint = 'スマホを口に近づけて、曲より声が大きく入るようにしてください。曲の音が大きすぎるときは、少し下げます。';
     else {
       const parts = [];
-      if (!t.keyAt) parts.push('曲の 音が あまり 聞こえなかったので、音と 音の あいだに ずれて いないか だけを 見たよ。');
+      if (!t.keyAt) parts.push('曲の音があまり聞こえなかったので、音と音のあいだにずれていないかだけを見ました。');
       const big = Math.max(t.sharp, t.flat, t.out);
-      if (rate >= 0.8) parts.push('とても よく 合って いるよ。');
-      else if (big === t.out && t.out / t.sung > 0.2) parts.push('曲の キーに ない 音が 多め。歌い出しの 高さが ずれて いる ことが 多いので、はじめの 1音を 曲に 合わせる ことを 意識して みよう。「1つの 音を 合わせる」れんしゅうが 役に 立つよ。');
-      else if (big === t.sharp && t.sharp / t.sung > 0.15) parts.push('少し 高めに 歌う くせが あるよ。力を ぬいて、気持ち ひくめを ねらって みよう。');
-      else if (big === t.flat && t.flat / t.sung > 0.15) parts.push('少し ひくめに 歌う くせが あるよ。高い 音で とどいて いない ことが 多いので、息を しっかり 出して みよう。');
-      else parts.push('だいたい 合って いるよ。のばす 音を まっすぐ たもつと、もっと 上がるよ。');
-      if (worst && worst.v < 0.6 && t.segs.length >= 3) parts.push('いちばん ずれたのは ' + mmss(worst.i * 10) + '〜' + mmss(worst.i * 10 + 10) + ' あたり。そこだけ くり返して みよう。');
+      if (rate >= 0.8) parts.push('とてもよく合っています。');
+      else if (big === t.out && t.out / t.sung > 0.2) parts.push('曲のキーにない音が多めです。歌い出しの高さがずれていることが多いので、はじめの1音を曲に合わせることを意識しましょう。「音を合わせる」の練習が役に立ちます。');
+      else if (big === t.sharp && t.sharp / t.sung > 0.15) parts.push('少し高めに歌うくせがあります。力をぬいて、気持ちひくめをねらってみましょう。');
+      else if (big === t.flat && t.flat / t.sung > 0.15) parts.push('少しひくめに歌うくせがあります。高い音でとどいていないことが多いので、息をしっかり出してみましょう。');
+      else parts.push('だいたい合っています。のばす音をまっすぐ保つと、もっと上がります。「まっすぐのばす」の練習が役に立ちます。');
+      if (worst && worst.v < 0.6 && t.segs.length >= 3) parts.push('いちばんずれたのは ' + mmss(worst.i * 10) + '〜' + mmss(worst.i * 10 + 10) + ' あたりです。そこだけくり返してみましょう。');
       hint = parts.join('');
       const st = A.store(), log = st.songLog || (st.songLog = []);
       log.push({ at: new Date().toISOString().slice(0, 10), rate: Math.round(rate * 100), sec: Math.round(t.sung / 1000) });

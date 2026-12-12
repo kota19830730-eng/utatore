@@ -1,17 +1,17 @@
-/* うたトレ v0.1：お手本と 同じ 高さの 声を 出す れんしゅう
-   ながれ：はじめる → じゅんび（らくな 声の 高さを はかる）→ 5つの 音を 合わせる → けっか
-   きまり：ばつなし（とばしても よい）・声は 端末の 外に 送らない・オクターブ ちがいは 同じ 音と みなす
-   テスト用：#sim=hold:-2（いつも 2半音 ひくい 声）／#sim=follow（ひくい 声から 合わせて いく）／#sim=osc:220（本物の 音の 道を 通す） */
+/* うたトレ v0.1：お手本と同じ高さの声を出すれんしゅう
+   ながれ：はじめる → じゅんび（らくな声の高さをはかる）→ 5つの音を合わせる → けっか
+   きまり：ばつなし（とばしてもよい）・声は端末の外に送らない・オクターブちがいは同じ音とみなす
+   テスト用：#sim=hold:-2（いつも 2半音ひくい声）／#sim=follow（ひくい声から合わせていく）／#sim=osc:220（本物の音の道を通す） */
 (function () {
   'use strict';
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.2';
+  const VERSION = '0.3';
   const ROUNDS = 5;
-  const IN_TOL = 0.5;        // ぴったり＝半音の 半分 いない
-  const HOLD_MS = 1000;      // ぴったりを これだけ のばせたら できた
-  const RANGE_FRAMES = 45;   // じゅんび：声が とれた コマ数（約 2 秒）
+  const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
+  const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた
+  const RANGE_FRAMES = 45;   // じゅんび：声がとれたコマ数（約 2 秒）
   const CLARITY_MIN = 0.85;
   const OFFSETS = [2, -2, 4, -3, 5, -5, 3, -4];
 
@@ -19,10 +19,10 @@
   let store = load();
   let ctx = null, analyser = null, buf = null, micOn = false;
   let screen = 'home';
-  let recent = [];            // さいきんの 高さ（ならす）
+  let recent = [];            // さいきんの高さ（ならす）
   let rangeGot = [];
-  let S = null;               // 合わせる あそびの 状態
-  let muteUntil = 0;          // お手本が 鳴って いる あいだは マイクを 聞かない（スピーカーの 音を ひろう）
+  let S = null;               // 合わせるあそびの状態
+  let muteUntil = 0;          // お手本が鳴っているあいだはマイクを聞かない（スピーカーの音をひろう）
   let lastTick = 0;
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
@@ -33,7 +33,7 @@
     screen = name;
     Array.prototype.forEach.call(document.querySelectorAll('.scr'), function (el) { el.hidden = el.id !== 'scr-' + name; });
     if (name === 'match') requestAnimationFrame(sizeLane);
-    if (name === 'home') requestAnimationFrame(drawHome);
+    if (name === 'home' && window.UTHome) window.UTHome();
   }
 
   /* ---------- 音 ---------- */
@@ -48,10 +48,10 @@
     if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
     if (micOn) return true;
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 8192;   // 曲に 合わせる 計算（song.js）が 8192 点を つかう。声の 高さは さいごの 2048 点
+    analyser.fftSize = 8192;   // 曲に合わせる計算（song.js）が 8192 点をつかう。声の高さはさいごの 2048 点
     analyser.smoothingTimeConstant = 0;
     buf = new Float32Array(analyser.fftSize);
-    // どの ブラウザでも はかる 部品が 動く ように、音量 0 で 出口に つなぐ（マイクの 音は 鳴らさない）
+    // どのブラウザでもはかる部品が動くように、音量 0 で出口につなぐ（マイクの音は鳴らさない）
     const mute = ctx.createGain(); mute.gain.value = 0; analyser.connect(mute); mute.connect(ctx.destination);
     if (sim.indexOf('osc:') === 0) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = +sim.slice(4) || 220;
@@ -61,20 +61,20 @@
     }
     if (sim) { micOn = true; return true; }
     try {
-      // 声を 加工させない（自動の 音量・雑音けし・エコーけし は 高さの 計算を じゃまする）
+      // 声を加工させない（自動の音量・雑音けし・エコーけしは高さの計算をじゃまする）
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       ctx.createMediaStreamSource(stream).connect(analyser);
       micOn = true;
       return true;
     } catch (e) {
       const el = $('micErr');
-      el.textContent = 'マイクが つかえませんでした。ブラウザの「マイクを ゆるす」を えらんで、もう いちど おして ください。';
+      el.textContent = 'マイクが使えませんでした。ブラウザで「マイクを許可」を選んで、もういちど押してください。';
       el.hidden = false;
       return false;
     }
   }
 
-  // お手本の 音（やわらかい 音・1.2 秒）
+  // お手本の音（やわらかい音・1.2 秒）
   function playRef(midi) {
     const dur = 1.2;
     muteUntil = now() + dur * 1000 + 250;
@@ -94,7 +94,7 @@
     });
   }
 
-  // いまの 声の 高さ（番号）。声が ない・お手本が 鳴って いる ときは null
+  // いまの声の高さ（番号）。声がない・お手本が鳴っているときは null
   function readPitch() {
     const t = now();
     if (t < muteUntil) { recent = []; return null; }
@@ -115,7 +115,7 @@
     if (!S) return null;
     const wob = 0.12 * Math.sin(t / 110);
     if (sim.indexOf('hold:') === 0) return S.target + (+sim.slice(5) || 0) + wob;
-    const e = (t - S.listenAt) / 1000;   // follow：3半音 ひくい ところから 2 秒で 合わせる
+    const e = (t - S.listenAt) / 1000;   // follow：3半音ひくいところから 2 秒で合わせる
     return S.target + Math.min(0, -3 + e * 1.5) + wob;
   }
 
@@ -123,7 +123,7 @@
   function startRange() {
     rangeGot = []; recent = [];
     $('ring').style.setProperty('--p', 0);
-    $('ringTxt').textContent = 'まってるよ';
+    $('ringTxt').textContent = 'まっています';
     show('range');
   }
   function tickRange() {
@@ -131,16 +131,16 @@
     if (m != null) rangeGot.push(m);
     const p = Math.min(1, rangeGot.length / RANGE_FRAMES);
     $('ring').style.setProperty('--p', p);
-    $('ringTxt').textContent = m != null ? 'そのまま！' : rangeGot.length ? 'つづけて' : 'まってるよ';
+    $('ringTxt').textContent = m != null ? 'そのまま' : rangeGot.length ? 'つづけて' : 'まっています';
     if (p >= 1) {
-      // 声の はんいの まん中に 近づける（低すぎ・高すぎの お手本は 出しにくい）
+      // 声のはんいのまん中に近づける（低すぎ・高すぎのお手本は出しにくい）
       store.base = Math.max(45, Math.min(74, Math.round(P.median(rangeGot))));
       save();
       startMatch();
     }
   }
 
-  /* ---------- 高さを 合わせる ---------- */
+  /* ---------- 高さを合わせる ---------- */
   function startMatch() {
     const offs = OFFSETS.slice().sort(function () { return Math.random() - 0.5; }).slice(0, ROUNDS - 1);
     S = { notes: [store.base].concat(offs.map(function (o) { return store.base + o; })), i: 0, res: [], trail: [] };
@@ -157,7 +157,7 @@
     Array.prototype.forEach.call($('dots').children, function (el, k) {
       el.className = 'dot' + (k < S.i ? (S.res[k].ok ? ' is-ok' : ' is-skip') : k === S.i ? ' is-now' : '');
     });
-    say('きいてね', false);
+    say('聞いて', false);
     $('holdFill').style.width = '0';
     playRef(S.target);
     S.listenAt = muteUntil;
@@ -171,13 +171,13 @@
     S.d = d;
     S.trail.push({ t: t, d: d });
     while (S.trail.length && t - S.trail[0].t > 4000) S.trail.shift();
-    if (t < muteUntil) say('きいてね', false);
-    else if (d == null) { say('同じ 高さで「あー」', false); S.hold = Math.max(0, S.hold - dt * 0.5); }
-    else if (Math.abs(d) <= IN_TOL) { say('そのまま のばして！', true); S.hold += dt; }
+    if (t < muteUntil) say('聞いて', false);
+    else if (d == null) { say('同じ高さで「あー」', false); S.hold = Math.max(0, S.hold - dt * 0.5); }
+    else if (Math.abs(d) <= IN_TOL) { say('そのまま、のばす', true); S.hold += dt; }
     else {
       S.hold = Math.max(0, S.hold - dt * 0.5);
       const near = Math.abs(d) <= 1.5;
-      say(d > 0 ? (near ? 'おしい！ もう すこし ひくく' : '高いよ。ひくく して みよう') : (near ? 'おしい！ もう すこし 高く' : 'ひくいよ。高く して みよう'), false);
+      say(d > 0 ? (near ? 'おしい。もう少しひくく' : '高い。ひくくする') : (near ? 'おしい。もう少し高く' : 'ひくい。高くする'), false);
     }
     $('holdFill').style.width = Math.min(100, S.hold / HOLD_MS * 100) + '%';
     if (S.hold >= HOLD_MS) finishRound(true);
@@ -187,7 +187,7 @@
     if (!S || S.done) return;
     S.done = true;
     S.res.push({ ok: ok, ms: Math.max(0, now() - S.listenAt) });
-    if (ok) { say('ぴったり！', true); $('holdFill').style.width = '100%'; chime(); }
+    if (ok) { say('ぴったり', true); $('holdFill').style.width = '100%'; chime(); }
     setTimeout(function () {
       S.i++;
       if (S.i >= ROUNDS) showResult(); else beginRound();
@@ -208,21 +208,21 @@
   /* ---------- けっか ---------- */
   function showResult() {
     const okN = S.res.filter(function (r) { return r.ok; }).length;
-    $('resHead').textContent = ROUNDS + 'つの うち ' + okN + 'つ ぴったり！';
+    $('resHead').textContent = ROUNDS + 'つのうち ' + okN + 'つ ぴったり';
     const ul = $('resList'); ul.innerHTML = '';
     S.res.forEach(function (r, i) {
       const li = document.createElement('li');
       if (r.ok) li.className = 'is-ok';
-      li.innerHTML = '<span class="mark"></span><span>' + (i + 1) + 'つめの 音</span><span class="sec">' + (r.ok ? (r.ms / 1000).toFixed(1) + ' びょう' : 'とばした') + '</span>';
+      li.innerHTML = '<span class="mark"></span><span>' + (i + 1) + 'つめの音</span><span class="sec">' + (r.ok ? (r.ms / 1000).toFixed(1) + ' 秒' : 'とばした') + '</span>';
       ul.appendChild(li);
     });
     const oks = S.res.filter(function (r) { return r.ok; });
     const avg = oks.length ? oks.reduce(function (a, r) { return a + r.ms; }, 0) / oks.length : 0;
     const log = store.log || (store.log = []);
     const prev = log.length ? log[log.length - 1] : null;
-    $('resHint').textContent = !oks.length ? 'お手本を なんども きいて、ゆっくり 合わせて みよう。'
-      : prev && prev.avg && avg < prev.avg ? '合わせるまで 平均 ' + (avg / 1000).toFixed(1) + ' びょう。まえ（' + (prev.avg / 1000).toFixed(1) + ' びょう）より はやく なったよ！'
-      : '合わせるまで 平均 ' + (avg / 1000).toFixed(1) + ' びょう。はやく 合うほど 耳と 声が つながって きた しるし。';
+    $('resHint').textContent = !oks.length ? 'お手本を何度も聞いて、ゆっくり合わせてみましょう。'
+      : prev && prev.avg && avg < prev.avg ? '合わせるまで平均 ' + (avg / 1000).toFixed(1) + ' 秒。前回（' + (prev.avg / 1000).toFixed(1) + ' 秒）より早くなりました。'
+      : '合わせるまで平均 ' + (avg / 1000).toFixed(1) + ' 秒。早く合うほど、耳と声がつながってきたしるしです。';
     log.push({ at: new Date().toISOString().slice(0, 10), ok: okN, n: ROUNDS, avg: Math.round(avg) });
     if (log.length > 200) log.shift();
     save();
@@ -230,7 +230,7 @@
     show('result');
   }
 
-  /* ---------- 絵：高さの まど ---------- */
+  /* ---------- 絵：高さのまど ---------- */
   const lane = $('lane');
   let lw = 0, lh = 0, dpr = 1;
   function sizeLane() {
@@ -242,25 +242,26 @@
   }
   function yOf(d) { return lh / 2 - d * (lh / 2) / 6.5; }
   function drawLane() {
-    if (!lw || screen !== 'match') return;
+    if (screen !== 'match') return;
+    if (!lw || Math.abs(lane.clientWidth - lw) > 1 || Math.abs(lane.clientHeight - lh) > 1) { const r = lane.getBoundingClientRect(); if (!r.width) return; dpr = Math.min(3, window.devicePixelRatio || 1); lw = r.width; lh = r.height; lane.width = Math.round(lw * dpr); lane.height = Math.round(lh * dpr); }
     const c = lane.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lw, lh);
-    // 半音ごとの 線
-    c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = 1;
+    // 半音ごとの線
+    c.strokeStyle = 'rgba(255,255,255,.055)'; c.lineWidth = 1;
     for (let k = -6; k <= 6; k++) { const y = Math.round(yOf(k)) + 0.5; c.beginPath(); c.moveTo(0, y); c.lineTo(lw, y); c.stroke(); }
-    // お手本の 帯（ぴったりの はんい）
+    // お手本の帯（ぴったりのはんい）
     const inNow = S && S.d != null && Math.abs(S.d) <= IN_TOL;
-    c.fillStyle = inNow ? 'rgba(34,190,128,.55)' : 'rgba(34,190,128,.28)';
+    c.fillStyle = inNow ? 'rgba(95,211,154,.30)' : 'rgba(95,211,154,.11)';
     const bt = yOf(IN_TOL), bb = yOf(-IN_TOL);
     c.fillRect(0, bt, lw, bb - bt);
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '800 14px ' + getComputedStyle(document.body).fontFamily;
+    c.fillStyle = 'rgba(232,230,223,.55)'; c.font = '500 12px ' + getComputedStyle(document.body).fontFamily;
     c.textAlign = 'right'; c.textBaseline = 'middle';
     c.fillText('お手本', lw - 14, yOf(0));
     if (!S) return;
-    // 声の あと（右はしが いま）
+    // 声のあと（右はしがいま）
     const bx = lw * 0.7, t = now(), pxPerMs = bx / 4000;
-    c.strokeStyle = 'rgba(242,118,46,.75)'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = '#f0a437'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
     let open = false;
     c.beginPath();
     S.trail.forEach(function (p) {
@@ -269,42 +270,20 @@
       if (open) c.lineTo(x, y); else { c.moveTo(x, y); open = true; }
     });
     c.stroke();
-    // いまの 声の 玉
+    // いまの声の玉
     if (S.d != null) {
       const y = yOf(S.d);
-      c.fillStyle = inNow ? '#2fd08f' : '#f2762e';
-      c.beginPath(); c.arc(bx, y, 15, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
-      // どっちへ 動かすか の 矢じるし
+      c.fillStyle = inNow ? '#5fd39a' : '#f0a437';
+      if (inNow) { c.shadowColor = '#5fd39a'; c.shadowBlur = 20; }
+      c.beginPath(); c.arc(bx, y, 9, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0;
+      // どっちへ動かすかの矢じるし
       if (!inNow) {
         const dir = S.d > 0 ? 1 : -1;   // 高い → 下へ
-        c.fillStyle = '#fff';
-        c.beginPath(); c.moveTo(bx - 9, y + dir * 24); c.lineTo(bx + 9, y + dir * 24); c.lineTo(bx, y + dir * 36); c.closePath(); c.fill();
+        c.fillStyle = '#e8e6df';
+        c.beginPath(); c.moveTo(bx - 7, y + dir * 18); c.lineTo(bx + 7, y + dir * 18); c.lineTo(bx, y + dir * 28); c.closePath(); c.fill();
       }
     }
-  }
-
-  // はじめの 画面の かざり：お手本の 帯に 声の 線が 近づいて いく 絵（動かさない）
-  function drawHome() {
-    const cv = $('homeWave'), r = cv.getBoundingClientRect();
-    if (!r.width) return;
-    const k = Math.min(3, window.devicePixelRatio || 1);
-    cv.width = r.width * k; cv.height = r.height * k;
-    const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0);
-    const w = r.width, h = r.height, mid = h * 0.46;
-    c.strokeStyle = 'rgba(255,255,255,.10)';
-    for (let i = 1; i < 8; i++) { const y = Math.round(h * i / 8) + 0.5; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
-    c.fillStyle = 'rgba(34,190,128,.32)'; c.fillRect(0, mid - h * 0.055, w, h * 0.11);
-    c.strokeStyle = '#f2762e'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const u = i / 60, x = w * (0.06 + u * 0.72);
-      const y = mid + h * 0.3 * Math.pow(1 - u, 2.2) * Math.cos(u * 9) + h * 0.012 * Math.sin(u * 40);
-      if (i) c.lineTo(x, y); else c.moveTo(x, y);
-    }
-    c.stroke();
-    c.fillStyle = '#2fd08f'; c.beginPath(); c.arc(w * 0.78, mid, 15, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
   }
 
   /* ---------- まわす ---------- */
@@ -317,12 +296,18 @@
     if (sim) document.body.setAttribute('data-ut', screen + ' base=' + (store.base || '') + ' i=' + (S ? S.i : '') + ' d=' + (S && S.d != null ? S.d.toFixed(2) : '') + ' got=' + rangeGot.length + ' sr=' + (ctx ? ctx.sampleRate + ' ' + ctx.state + ' t=' + ctx.currentTime.toFixed(2) : '') + ' now=' + Math.round(now()));   // テスト用
   }
   setInterval(tick, 40);
-  window.addEventListener('resize', function () { if (screen === 'match') sizeLane(); else if (screen === 'home') drawHome(); });
+  // テスト用（#…&snap）：headless Chrome の 画面写真は canvas が 写らない ことが ある → 絵を 親の 背景にも うつす
+  if (sim && /snap/.test(location.hash)) setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.scr:not([hidden]) canvas'), function (cv) {
+      try { cv.parentNode.style.background = '#0a0c0f url(' + cv.toDataURL() + ') 0 0 / 100% 100% no-repeat'; } catch (e) {}
+    });
+  }, 400);
+  window.addEventListener('resize', function () { if (screen === 'match') sizeLane(); });
 
   const tickers = {};
   $('btnRangeBack').addEventListener('click', function () { show('home'); });
   $('btnHome1').addEventListener('click', function () { show('home'); });
-  $('verTxt').textContent = 'バージョン ' + VERSION;
+  $('verTxt').textContent = 'v' + VERSION;
   $('btnStart').addEventListener('click', async function () {
     if (!(await startAudio())) return;
     if (store.base) startMatch(); else startRange();
@@ -332,16 +317,24 @@
   $('btnAgain').addEventListener('click', async function () { if (await startAudio()) startMatch(); });
   $('btnRange').addEventListener('click', async function () { if (await startAudio()) startRange(); });
 
-  drawHome();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawHome);
-  if (sim) { if (/fresh/.test(location.hash)) { store = {}; } startAudio().then(function () { if (/home/.test(location.hash) || sim.indexOf('song') === 0) return; if (store.base && !/range/.test(location.hash)) startMatch(); else startRange(); }); }
+  if (sim) { if (/fresh/.test(location.hash)) { store = {}; } startAudio().then(function () { if (/home/.test(location.hash) || /^(song|steady|rhythm)/.test(sim)) return; if (store.base && !/range/.test(location.hash)) startMatch(); else startRange(); }); }
   window.UT = { state: function () { return { screen: screen, S: S, store: store }; } };
-  // 曲に 合わせて 歌う（songui.js）が つかう 入口
+  // 曲に合わせて歌う（songui.js）がつかう入口
   window.UTApp = {
     $: $, show: show, startAudio: startAudio, now: now, sim: sim, tickers: tickers,
     screen: function () { return screen; },
     sampleRate: function () { return ctx ? ctx.sampleRate : 48000; },
     frame: function () { if (!analyser) return null; analyser.getFloatTimeDomainData(buf); return buf; },
-    store: function () { return store; }, save: save
+    store: function () { return store; }, save: save,
+    ctx: function () { return ctx; }, chime: chime,
+    // 音を 出す だけ（マイクは つかわない）：リズムの れんしゅう
+    startOut: async function () { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} } return true; },
+    // いまの 声の 高さ（ならさない 生の 値）。声が ない ときは null
+    pitch: function () {
+      if (!analyser || now() < muteUntil) return null;
+      analyser.getFloatTimeDomainData(buf);
+      const r = P.detect(buf.subarray(buf.length - 2048), ctx.sampleRate);
+      return r && r.clarity >= CLARITY_MIN ? P.toMidi(r.hz) : null;
+    }
   };
 })();

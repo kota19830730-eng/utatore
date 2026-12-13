@@ -11,9 +11,9 @@
   const N = SG.N;
   const LO = 48, HI = 84, RES = 10;            // ド3〜ド6・10 セントきざみ
   const BINS = (HI - LO) * RES + 1;
-  const K = 4;
+  const K = 6;
   // 道えらびの重みと、バーのまとめ方（P は検査から変えられる）
-  const P = { UNVOICED: 0.45, JUMP: 0.05, ONOFF: 0.18, MIN_NOTE: 0.14, GAP: 0.12, SHORT: 0.3, JOIN: 0.3, LONE: 0.5, LONE_GAP: 1.0, FOLD: 9, SIMPLE: 1, HARM: 6, DECAY: 0.8 };
+  const P = { UNVOICED: 0.45, JUMP: 0.05, ONOFF: 0.18, MIN_NOTE: 0.14, GAP: 0.12, SHORT: 0.3, JOIN: 0.3, LONE: 0.5, LONE_GAP: 1.0, FOLD: 9, SIMPLE: 1, HARM: 6, DECAY: 0.8, WIN: 4096, STEADY: 0.08, WOB: 0.1, VSHARE: 0.35, MIN_S: 0, MODE: 1, C_STEP: 0.8, C_GAP: 0.05, C_MIN: 0.1, C_SAL: 0.55, C_FLOOR: 0.6, V_BOOST: 1.4, V_CUT: 0.5, LENW: 0.4 };
 
   function Learner(sr) {
     this.sr = sr;
@@ -25,12 +25,22 @@
   // 1コマ：候補を出してためる。返すもの＝その場で見せる高さ（弱いときは null）
   Learner.prototype.push = function (buf, tSec) {
     const sr = this.sr, mag = this.mag, sal = this.sal, binHz = sr / N;
-    SG.fft(buf, this.re, this.im, mag);
+    // 短い窓（WIN 点）で見る：歌声はゆれるので、長い窓だと倍音がぼやける。さいごの WIN 点を まん中に置いて、のこりは 0
+    const W = P.WIN;
+    if (W < N) {
+      if (!this.tmp || this.tmpW !== W) {
+        this.tmp = new Float32Array(N); this.tmpW = W; this.wk = new Float32Array(W);
+        for (let j = 0; j < W; j++) { const i = N / 2 - W / 2 + j; this.wk[j] = (0.5 - 0.5 * Math.cos(2 * Math.PI * j / (W - 1))) / (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1))) * (N / W); }
+      }
+      const tmp = this.tmp, wk = this.wk, o = N / 2 - W / 2, b0 = buf.length - W;
+      for (let j = 0; j < W; j++) tmp[o + j] = buf[b0 + j] * wk[j];
+      SG.fft(tmp, this.re, this.im, mag);
+    } else SG.fft(buf, this.re, this.im, mag);
     const lo = Math.floor(110 / binHz), hi = Math.min(N / 2 - 2, Math.ceil(4200 / binHz));
     let top = 0;
     for (let i = lo; i <= hi; i++) if (mag[i] > top) top = mag[i];
     sal.fill(0);
-    const frame = { t: tSec - N / 2 / sr, c: [] };   // 窓のまん中の時こく
+    const frame = { t: tSec - Math.min(W, N) / 2 / sr, c: [] };   // 窓のまん中の時こく
     if (top > 0.5) {
       for (let i = lo + 1; i < hi; i++) {
         const m = mag[i];
@@ -69,10 +79,10 @@
   // 全部のコマから、いちばん自然な道（高さ or 休み）を選ぶ
   function track(frames) {
     const n = frames.length;
-    if (!n) return [];
+    if (!n) return { path: [], str: [] };
     const tops = [];
     for (let i = 0; i < n; i++) if (frames[i].c.length) tops.push(frames[i].c[0][1]);
-    if (!tops.length) return new Array(n).fill(null);
+    if (!tops.length) return { path: new Array(n).fill(null), str: new Array(n).fill(0) };
     tops.sort(function (a, b) { return a - b; });
     const ref = tops[Math.floor(tops.length * 0.9)] || 1;
     const cost = [], back = [];
@@ -95,11 +105,60 @@
       }
       cost.push(row); back.push(bk);
     }
-    const path = new Array(n);
+    const path = new Array(n), str = new Array(n);
     let j = 0, bestV = Infinity;
     for (let k = 0; k < cost[n - 1].length; k++) if (cost[n - 1][k] < bestV) { bestV = cost[n - 1][k]; j = k; }
-    for (let i = n - 1; i >= 0; i--) { path[i] = j === frames[i].c.length ? null : frames[i].c[j][0]; j = back[i][j]; }
-    return path;
+    for (let i = n - 1; i >= 0; i--) { const un = j === frames[i].c.length; path[i] = un ? null : frames[i].c[j][0]; str[i] = un ? 0 : frames[i].c[j][1] / ref; j = back[i][j]; }
+    return { path: path, str: str };
+  }
+
+  // 道えらび その2（MODE 1）：候補を「線」（高さが なめらかに つづく ひとかたまり）にまとめ、線ごとに 歌声らしさを見て選ぶ。
+  // 歌声の線は 高さが少しゆれる。楽器の線は ぴたりと止まる。ゆれる線が多い曲では、ゆれる線を優先し、止まった線を下げる
+  function contours(frames) {
+    const n = frames.length, out = { path: new Array(n).fill(null), str: new Array(n).fill(0), vocal: false };
+    const tops = [];
+    for (let i = 0; i < n; i++) if (frames[i].c.length) tops.push(frames[i].c[0][1]);
+    if (!tops.length) return out;
+    tops.sort(function (a, b) { return a - b; });
+    const ref = tops[Math.floor(tops.length * 0.9)] || 1;
+    let act = [];
+    const all = [];
+    for (let i = 0; i < n; i++) {
+      const t = frames[i].t, c = frames[i].c, used = [];
+      act = act.filter(function (k) { return t - k.t1 <= P.C_GAP; });
+      for (let j = 0; j < c.length; j++) {
+        const s = c[j][1] / ref;
+        if (s < P.C_SAL) continue;
+        let best = null, bd = P.C_STEP;
+        for (let a = 0; a < act.length; a++) { if (used.indexOf(act[a]) >= 0) continue; const d = Math.abs(act[a].last - c[j][0]); if (d <= bd) { bd = d; best = act[a]; } }
+        if (!best) { best = { t0: t, t1: t, last: c[j][0], idx: [], p: [], s: [] }; act.push(best); all.push(best); }
+        best.t1 = t; best.last = c[j][0]; best.idx.push(i); best.p.push(c[j][0]); best.s.push(s); used.push(best);
+      }
+    }
+    const cs = all.filter(function (k) { return k.t1 - k.t0 >= P.C_MIN && k.idx.length >= 2; });
+    let wobT = 0, allT = 0;
+    cs.forEach(function (k) {
+      const m = k.p.length; let mean = 0, sal = 0;
+      for (let i = 0; i < m; i++) { mean += k.p[i]; sal += k.s[i]; }
+      mean /= m; k.sal = sal / m; k.mean = mean;
+      // ゆれ：となりどうしの平均（3コマ）からの ばらつき ではなく、線全体の ばらつき（ずり上げ・ビブラート・音の入りのゆらぎ を全部ふくむ）
+      let ss = 0; for (let i = 0; i < m; i++) ss += (k.p[i] - mean) * (k.p[i] - mean);
+      k.sd = Math.sqrt(ss / m); k.dur = k.t1 - k.t0;
+      if (k.dur >= 0.2) { const w = k.dur * k.sal; allT += w; if (k.sd >= P.WOB) wobT += w; }
+    });
+    out.vocal = allT > 0 && wobT / allT >= P.VSHARE;
+    cs.forEach(function (k) {
+      let v = 1;
+      if (out.vocal && k.dur >= 0.2) v = k.sd >= P.WOB ? P.V_BOOST : k.sd < P.STEADY ? P.V_CUT : 1;
+      k.score = k.sal * v * Math.pow(Math.min(1, k.dur / 0.5), P.LENW);
+    });
+    // コマごとに、いちばん点の高い線を選ぶ（点が C_FLOOR より低い線は 休み）
+    const bestS = new Float64Array(n);
+    cs.forEach(function (k) {
+      if (k.score < P.C_FLOOR) return;
+      for (let i = 0; i < k.idx.length; i++) { const f = k.idx[i]; if (k.score > bestS[f]) { bestS[f] = k.score; out.path[f] = k.p[i]; out.str[f] = k.s[i]; } }
+    });
+    return out;
   }
 
   // 歌いやすい形にまとめる：オクターブの とびをたたむ → 細切れを となりへ → 同じ音をつなぐ → ぽつんと はなれた短いバーをすてる
@@ -152,7 +211,7 @@
     const fr = this.frames, n = fr.length;
     const empty = { notes: [], tune: 0, cov: 0, dur: 0 };
     if (n < 10) return empty;
-    const path = track(fr);
+    const tr = P.MODE ? contours(fr) : track(fr), path = tr.path, str = tr.str;
     // チューニングのずれ（半音からの はみ出しの 円の平均）
     let sr = 0, si = 0, cnt = 0;
     for (let i = 0; i < n; i++) if (path[i] != null) { const d = path[i] - Math.round(path[i]); sr += Math.cos(2 * Math.PI * d); si += Math.sin(2 * Math.PI * d); cnt++; }
@@ -173,11 +232,25 @@
     for (let i = 0; i < n; i++) {
       const v = sm[i], t = fr[i].t;
       if (v == null) { if (cur && t - cur.t1 > GAP) { raw.push(cur); cur = null; } continue; }
-      if (cur && Math.abs(v - cur.m) <= 0.7 && t - cur.t1 <= GAP) { cur.t1 = t; continue; }
+      if (cur && Math.abs(v - cur.m) <= 0.7 && t - cur.t1 <= GAP) { cur.t1 = t; cur.i1 = i; continue; }
       if (cur) raw.push(cur);
-      cur = { t0: t, t1: t, m: Math.round(v) };
+      cur = { t0: t, t1: t, m: Math.round(v), i0: i, i1: i };
     }
     if (cur) raw.push(cur);
+    // 歌声か 楽器か：歌声は 高さが 少し ゆれる（ゆれの大きさ sd）。楽器の音は ぴたりと 止まっている。
+    // ゆれるバーが 多い曲（＝歌の入った曲）では、ゆれないバーは 伴奏を拾ったものとして すてる。弱いバーも すてる
+    let wobT = 0, allT = 0;
+    raw.forEach(function (r) {
+      let k = 0, mean = 0, ss = 0, st = 0;
+      for (let i = r.i0; i <= r.i1; i++) if (path[i] != null) { k++; mean += path[i]; st += str[i]; }
+      mean /= k || 1;
+      for (let i = r.i0; i <= r.i1; i++) if (path[i] != null) ss += (path[i] - mean) * (path[i] - mean);
+      r.sd = Math.sqrt(ss / (k || 1)); r.s = st / (k || 1); r.judge = r.t1 - r.t0 >= 0.2;
+      if (r.judge) { allT += r.t1 - r.t0; if (r.sd >= P.WOB) wobT += r.t1 - r.t0; }
+    });
+    const vocal = P.MODE ? tr.vocal : allT > 0 && wobT / allT >= P.VSHARE;
+    const rawAll = raw.slice(); raw.length = 0;
+    rawAll.forEach(function (r) { if (r.s < P.MIN_S) return; if (!P.MODE && vocal && r.judge && r.sd < P.STEADY) return; raw.push(r); });
     // コマの長さぶん のばす・短いものをすてる・となりの同じ音をつなぐ
     const step = n > 1 ? (fr[n - 1].t - fr[0].t) / (n - 1) : 0.04;
     const notes = [];
@@ -192,7 +265,8 @@
     let sum = 0;
     kept.forEach(function (x) { x.t0 = Math.max(0, x.t0); sum += x.t1 - x.t0; });
     const dur = Math.max(0.001, fr[n - 1].t - fr[0].t);
-    return { notes: kept, tune: tune * 100, cov: Math.min(1, sum / dur), dur: dur };
+    kept.forEach(function (x) { delete x.i0; delete x.i1; delete x.sd; delete x.s; delete x.judge; });
+    return { notes: kept, tune: tune * 100, cov: Math.min(1, sum / dur), dur: dur, vocal: vocal };
   };
 
   // 保存用：整数のならびに（[はじまり 1/100 秒, 長さ 1/100 秒, 音の番号, …]）
@@ -209,6 +283,6 @@
     return out;
   }
 
-  const api = { P: P, VER: 2, simplify: simplify, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
+  const api = { P: P, VER: 3, simplify: simplify, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
   if (node) module.exports = api; else root.UTMelody = api;
 })(typeof self !== 'undefined' ? self : this);

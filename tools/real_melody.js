@@ -73,7 +73,7 @@ files.forEach(function (f) {
   }
   const ideal = idealBars(ref).length;
   const lens = notes.map(function (x) { return x.t1 - x.t0; });
-  console.log((f.replace('.wav', '') + '            ').slice(0, 11) + ('   ' + Math.round(sec)).slice(-3) + ('     ' + notes.length).slice(-6) + (' (' + ideal + ')      ').slice(0, 8) + ('      ' + (notes.length / sec).toFixed(1)).slice(-8) + ('        ' + med(lens).toFixed(2)).slice(-11) + ('          ' + short).slice(-12) + ('          ' + jump).slice(-12) + ('       ' + Math.round(hit / has * 100) + '%').slice(-10) + ('       ' + Math.round(rest ? restF / rest * 100 : 0) + '%').slice(-10) + '  正しいバー ' + Math.round(pt ? pg / pt * 100 : 0) + '%');
+  console.log((f.replace('.wav', '') + '            ').slice(0, 11) + ('   ' + Math.round(sec)).slice(-3) + ('     ' + notes.length).slice(-6) + (' (' + ideal + ')      ').slice(0, 8) + ('      ' + (notes.length / sec).toFixed(1)).slice(-8) + ('        ' + med(lens).toFixed(2)).slice(-11) + ('          ' + short).slice(-12) + ('          ' + jump).slice(-12) + ('       ' + Math.round(hit / has * 100) + '%').slice(-10) + ('       ' + Math.round(rest ? restF / rest * 100 : 0) + '%').slice(-10) + (g.vocal ? ' 歌' : ' 　') + '  正しいバー ' + Math.round(pt ? pg / pt * 100 : 0) + '%');
   if (V) console.log(notes.map(function (x) { return x.t0.toFixed(2) + '-' + x.t1.toFixed(2) + ':' + x.m; }).join(' '));
   tot.bars += notes.length; tot.ideal += ideal; tot.sec += sec; tot.hit += hit; tot.has += has; tot.rest += rest; tot.restF += restF; tot.jump += jump; tot.short += short;
 });

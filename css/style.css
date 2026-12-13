@@ -136,7 +136,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .picks { margin-top: 18px; min-height: 0; overflow-y: auto; }
 .picks > div { margin-top: 6px; border-bottom: 2px solid var(--fg); }
 .pick { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; padding: 9px 0; border-top: 2px solid var(--fg); font-size: 14.5px; font-weight: 700; }
-.pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick i { flex: none; font: 700 11px var(--num); font-style: normal; letter-spacing: .14em; background: var(--k); color: var(--y); padding: 3px 6px 2px; }
+.pick:active i { background: var(--y); color: var(--k); }
 .pick b { font: italic 800 26px/1 var(--num); white-space: nowrap; }
 .pick:active { background: var(--k); color: var(--y); }
 .yt { position: relative; margin: 10px calc(var(--pad) * -1) 0; aspect-ratio: 16 / 9; max-height: 36dvh; background: #000; }

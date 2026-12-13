@@ -94,7 +94,7 @@
       <button class="btn" id="btnYtPaste" type="button">貼り付け</button>
     </div>
     <p class="err" id="ytErr" hidden></p>
-    <p class="hint">YouTubeの「共有」→「コピー」でリンクをコピーできます。カラオケ動画がおすすめです。イヤホンは使わず、スピーカーで流してください。</p>
+    <p class="hint">YouTubeの「共有」→「コピー」でリンクをコピーできます。イヤホンは使わず、スピーカーで流してください。ガイドバーを作るなら、歌手の声が入った動画が向いています。</p>
     <div class="picks" id="ytPicksBox" hidden>
       <p class="step"><span>履歴</span></p>
       <div id="ytPicks"></div>
@@ -102,6 +102,7 @@
     <p class="fine">動画はYouTubeから再生されます（広告が入ることがあります）。声はどこにも送りません。</p>
     <div class="btns btns--col">
       <button class="btn btn--main" id="btnYtGo" type="button">この動画で歌う</button>
+      <button class="btn" id="btnYtLearn" type="button">ガイドバーを作る（1回聞かせる）</button>
       <button class="btn btn--ghost" id="btnYtBack" type="button">戻る</button>
     </div>
   </section>
@@ -123,7 +124,7 @@
   <section class="scr scr--dark" id="scr-song" hidden>
     <div class="tp">
       <p class="step"><span>01 ・ SONG</span><span id="songState">キーを判定中</span></p>
-      <p class="n" id="songNum"><b id="songPct">--</b><small>% 一致</small></p>
+      <p class="n" id="songNum"><b id="songPct">--</b><small id="songUnit">% 一致</small></p>
     </div>
     <div class="yt" id="ytBox" hidden></div>
     <div class="lane" id="songLaneBox"><canvas id="songLane"></canvas></div>
@@ -140,16 +141,17 @@
       <h2 class="ttl" id="sresHead"></h2>
     </div>
     <div class="sres">
-      <div class="sres__row"><span>合っていた</span><b id="sresOk"></b></div>
-      <div class="sres__row"><span>少し高かった</span><b id="sresSharp"></b></div>
-      <div class="sres__row"><span>少し低かった</span><b id="sresFlat"></b></div>
-      <div class="sres__row"><span>キーにない音</span><b id="sresOut"></b></div>
+      <div class="sres__row"><span id="sresOkLbl">合っていた</span><b id="sresOk"></b></div>
+      <div class="sres__row"><span id="sresSharpLbl">少し高かった</span><b id="sresSharp"></b></div>
+      <div class="sres__row"><span id="sresFlatLbl">少し低かった</span><b id="sresFlat"></b></div>
+      <div class="sres__row"><span id="sresOutLbl">キーにない音</span><b id="sresOut"></b></div>
     </div>
     <div class="chart" id="sresChart" aria-label="時間ごとの一致率"></div>
     <p class="hint" id="sresHint"></p>
-    <p class="fine">楽譜は使わず、曲のキー（音階）に合った高さで歌えているかを見ています。メロディそのものが合っているかは測れません。</p>
+    <p class="fine" id="sresFine">楽譜は使わず、曲のキー（音階）に合った高さで歌えているかを見ています。メロディそのものが合っているかは測れません。</p>
     <div class="btns btns--col">
       <button class="btn btn--main" id="btnSongAgain" type="button">もう一度歌う</button>
+      <button class="btn" id="btnSongLearn" type="button" hidden>この曲のガイドバーを作る</button>
       <button class="btn btn--ghost" id="btnHome2" type="button">ホームへ</button>
     </div>
   </section>
@@ -206,6 +208,7 @@
 </main>
 <script src="js/pitch.js"></script>
 <script src="js/song.js"></script>
+<script src="js/melody.js"></script>
 <script src="js/train.js"></script>
 <script src="js/ytlink.js"></script>
 <script src="js/app.js"></script>

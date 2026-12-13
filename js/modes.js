@@ -37,12 +37,14 @@
     box.hidden = !(o.rows && o.rows.length);
     $('outHint').textContent = o.hint || '';
     $('outFine').textContent = o.fine || '';
+    $('btnOutAgain').textContent = o.againLabel || 'もう一度';
     outAgain = o.again; outPlot = o.plot || null;
     $('outPlotBox').hidden = !outPlot;
     $('outPlotBox').style.height = (o.plotH || 84) + 'px';
     A.show('out');
     if (outPlot) requestAnimationFrame(function () { outS.fit(); outPlot(outS.begin()); });
   }
+  window.UTOut = out;   // songui.js（ガイドのできあがり）も使う
   $('btnOutAgain').addEventListener('click', function () { if (outAgain) outAgain(); });
   $('btnOutHome').addEventListener('click', function () { A.show('home'); });
 

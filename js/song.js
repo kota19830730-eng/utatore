@@ -146,7 +146,7 @@
   };
 
   const NAMES = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
-  const api = { Engine: Engine, N: N, OK_CENTS: OK_CENTS, NAMES: NAMES };
+  const api = { Engine: Engine, N: N, OK_CENTS: OK_CENTS, NAMES: NAMES, fft: fftMag };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.UTSong = api;
 })(typeof self !== 'undefined' ? self : this);

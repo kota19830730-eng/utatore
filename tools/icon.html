@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- アイコンの元絵（v0.5 スポーツ計測）。node tools/mkicon2.js が Chrome で撮って assets/icon-512.png・icon-192.png にする。
+     まわり 10% は機種によって切られるので、絵はまん中 80% に入れる。 -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&display=swap">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 512px; height: 512px; overflow: hidden; background: #e4ff3c; }
+.i { position: relative; width: 512px; height: 512px; background: #e4ff3c; color: #0c0c0c; }
+.bar { position: absolute; left: 122px; right: 122px; top: 114px; height: 22px; background: #0c0c0c; }
+.t { position: absolute; left: 0; right: 0; top: 136px; text-align: center; font: italic 800 300px/0.86 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: -.02em; padding-right: 14px; }
+</style></head>
+<body><div class="i"><div class="bar"></div><div class="t">UT</div></div></body></html>

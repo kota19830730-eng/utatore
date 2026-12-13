@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>うたトレ AI の通し検査</title>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<pre id="log">AI の通し検査。#auto&wav=<曲のフォルダの URL> で自動。</pre>
+<!-- アプリと同じ js/ai.js・melody.js を使い、本物の曲（ADC2004）を「マイクの音のかたまり」のように渡して、
+     入れる（186MB）→ 10 秒ずつ計算 → バー までを通す。とちゅうで 2 秒とばして、つながりの切りかえも試す。
+     PORT=5599 node tools/serve.js と、曲のフォルダを CORS つきで配るサーバー（docs/v0.9 メモ）で。 -->
+<script src="../js/song.js"></script>
+<script src="../js/melody.js"></script>
+<script src="../js/ai.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const ME = window.UTMelody, AI = window.UTAi;
+  const q = new URLSearchParams(location.hash.slice(1));
+  const WAV = q.get('wav'), FILES = (q.get('files') || 'pop1,pop2,pop3,pop4,daisy1').split(',');
+  function log(s) { document.getElementById('log').textContent += '\n' + s; console.log('[AITEST] ' + s); }
+  if (!q.has('auto') || !WAV) return;
+  function readWav(ab) {
+    const b = new DataView(ab); let p = 12, sr = 44100, ch = 1, off = 0, len = 0;
+    while (p + 8 <= ab.byteLength) {
+      const id = String.fromCharCode(b.getUint8(p), b.getUint8(p + 1), b.getUint8(p + 2), b.getUint8(p + 3)), l = b.getUint32(p + 4, true);
+      if (id === 'fmt ') { ch = b.getUint16(p + 10, true); sr = b.getUint32(p + 12, true); }
+      if (id === 'data') { off = p + 8; len = Math.min(l, ab.byteLength - off); break; }
+      p += 8 + l + (l & 1);
+    }
+    const n = Math.floor(len / 2 / ch), x = new Float32Array(n);
+    for (let i = 0; i < n; i++) x[i] = b.getInt16(off + i * 2 * ch, true) / 32768;
+    return { sr: sr, x: x };
+  }
+  function readRef(t) { return t.split(/\r?\n/).map(function (l) { const a = l.trim().split(/\s+/); return a.length >= 2 ? { t: +a[0], m: +a[1] > 0 ? 69 + 12 * Math.log2(+a[1] / 440) : null } : null; }).filter(Boolean); }
+  try {
+    log('状態 ' + AI.status());
+    const t0 = performance.now();
+    let lastP = -1;
+    await AI.download(function (p) { const k = Math.floor(p * 10); if (k !== lastP) { lastP = k; log('入れる ' + Math.round(p * 100) + '%'); } });
+    log('入れた ' + ((performance.now() - t0) / 1000).toFixed(1) + '秒・状態 ' + AI.status() + '・のこっているか ' + (await AI.verify()));
+    let tp = 0, tg = 0;
+    for (const name of FILES) {
+      const w = readWav(await (await fetch(WAV + name + '.wav')).arrayBuffer());
+      const ref = readRef(await (await fetch(WAV + name + 'REF.txt')).text());
+      const s = new AI.Session(), B = 4096, JUMP_AT = 12, JUMP = 2;
+      const c0 = performance.now();
+      // 12 秒めで 2 秒とばす（シーク）。動画の秒＝ps
+      let ps = 0;
+      for (let i = 0; i + B <= w.x.length; i += B) {
+        const blk = w.x.slice(i, i + B);
+        const tEnd = (i + B) / w.sr;
+        if (tEnd > JUMP_AT && tEnd <= JUMP_AT + JUMP) continue;      // とばした所の音は来ない
+        s.push(blk, w.sr, tEnd);
+        ps = tEnd;
+      }
+      const frames = await s.finish();
+      const ms = performance.now() - c0;
+      if (!frames) { log(name + ': 失敗 ' + (s.err && s.err.message)); continue; }
+      const g = ME.fromF0(frames);
+      let pt = 0, pg = 0, has = 0, hit = 0, gapBars = 0;
+      ref.forEach(function (r) {
+        if (r.t > JUMP_AT + 0.1 && r.t < JUMP_AT + JUMP - 0.1) { if (ME.at(g.notes, r.t, 0).length) gapBars++; return; }
+        const gs = ME.at(g.notes, r.t, 0);
+        if (gs.length) { pt++; if (r.m != null && Math.abs(ME.diff(r.m, gs[0].m)) <= 0.7) pg++; }
+        if (r.m != null) { has++; if (ME.at(g.notes, r.t, 0.05).some(function (x) { return Math.abs(ME.diff(r.m, x.m)) <= 0.7; })) hit++; }
+      });
+      tp += pt; tg += pg;
+      if (q.has('v')) { log('  コマ 11〜15秒: ' + frames.filter(function (f) { return f.t > 11.5 && f.t < 14.5; }).filter(function (f, i) { return i % 10 === 0; }).map(function (f) { return f.t.toFixed(2) + (f.m == null ? '-' : ':' + f.m.toFixed(1)); }).join(' ')); log('  バー 11〜15秒: ' + g.notes.filter(function (x) { return x.t1 > 11 && x.t0 < 15; }).map(function (x) { return x.t0.toFixed(2) + '-' + x.t1.toFixed(2) + ':' + x.m; }).join(' ')); }
+      log(name + ': バー ' + g.notes.length + '・正しいバー ' + Math.round(pg / pt * 100) + '%・ひろえた ' + Math.round(hit / has * 100) + '%・とばした所のバー ' + gapBars + '・コマ ' + frames.length + '・計算 ' + (s.ms / 1000).toFixed(1) + '秒（曲の ' + Math.round(s.ms / 1000 / s.sec * 100) + '%）・全体 ' + (ms / 1000).toFixed(1) + '秒');
+    }
+    log('合計 正しいバー ' + Math.round(tg / tp * 100) + '%');
+    AI.release();
+    log('[DONE]');
+  } catch (e) { log('失敗 ' + (e && e.stack || e)); log('[DONE]'); }
+})();
+</script>
+</body>
+</html>

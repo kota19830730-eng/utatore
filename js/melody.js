@@ -168,8 +168,9 @@
     a.forEach(function (x) { const l = out[out.length - 1]; if (l && l.m === x.m && x.t0 - l.t1 <= gap) l.t1 = Math.max(l.t1, x.t1); else out.push(x); });
     return out;
   }
-  function simplify(notes) {
+  function simplify(notes, short) {
     if (!notes.length) return notes;
+    const SH = short || P.SHORT;
     // 1) オクターブをたたむ（判定はオクターブを問わないので、絵だけ なめらかに）。
     //    すぐ前のバーから FOLD 半音より大きく とぶときだけ、前のバーに近いオクターブへ。全体のまん中から 14 半音より はなれない
     const ws = [];
@@ -186,7 +187,7 @@
     let a = joinSame(notes, P.GAP);
     // 2) 細切れ（SHORT より短い）を、短い順に となりへ まとめる。となりが 2 半音より遠い／はなれている ときは すてる
     for (;;) {
-      let bi = -1, bl = P.SHORT;
+      let bi = -1, bl = SH;
       for (let i = 0; i < a.length; i++) if (len(a[i]) < bl) { bl = len(a[i]); bi = i; }
       if (bi < 0) break;
       const x = a[bi], L = a[bi - 1], R = a[bi + 1];
@@ -204,6 +205,40 @@
       const L = a[i - 1], R = a[i + 1];
       return (L && x.t0 - L.t1 <= P.LONE_GAP) || (R && R.t0 - x.t1 <= P.LONE_GAP);
     });
+  }
+
+  // AI（RMVPE）の結果からバーを作る。frames＝[{ t（動画の秒）, m（MIDI か null）}]・10ms ごと・時間の順
+  // AI はオクターブまで合うので、ならし（前後 5 コマの中央値）→ 半音のバー → simplify（細切れは 0.2 秒まで）
+  function fromF0(frames) {
+    const n = frames.length, empty = { notes: [], tune: 0, cov: 0, dur: 0 };
+    if (n < 50) return empty;
+    const sm = new Array(n);
+    for (let i = 0; i < n; i++) {
+      if (frames[i].m == null) { sm[i] = null; continue; }
+      const w = [];
+      for (let k = -5; k <= 5; k++) { const f = frames[i + k]; if (f && f.m != null && Math.abs(f.t - frames[i].t) < 0.08 && Math.abs(f.m - frames[i].m) < 2.5) w.push(f.m); }
+      w.sort(function (a, b) { return a - b; }); sm[i] = w[Math.floor(w.length / 2)];
+    }
+    // チューニングのずれ
+    let sr = 0, si = 0, cnt = 0;
+    for (let i = 0; i < n; i++) if (sm[i] != null) { const d = sm[i] - Math.round(sm[i]); sr += Math.cos(2 * Math.PI * d); si += Math.sin(2 * Math.PI * d); cnt++; }
+    if (!cnt) return empty;
+    const tune = Math.sqrt(sr * sr + si * si) / cnt > 0.25 ? Math.atan2(si, sr) / (2 * Math.PI) : 0;
+    const raw = []; let cur = null;
+    for (let i = 0; i < n; i++) {
+      const t = frames[i].t, v = sm[i] == null ? null : sm[i] - tune;
+      if (v == null) { if (cur && t - cur.t1 > P.GAP) { raw.push(cur); cur = null; } continue; }
+      if (cur && Math.abs(v - cur.m) <= 0.7 && t - cur.t1 <= P.GAP) { cur.t1 = t; continue; }
+      if (cur) raw.push(cur);
+      cur = { t0: t, t1: t, m: Math.round(v) };
+    }
+    if (cur) raw.push(cur);
+    raw.forEach(function (r) { r.t1 += 0.01; });
+    const kept = simplify(raw.filter(function (x) { return x.t1 - x.t0 >= P.MIN_NOTE; }), 0.2);
+    let sum = 0;
+    kept.forEach(function (x) { x.t0 = Math.max(0, x.t0); sum += x.t1 - x.t0; });
+    const dur = Math.max(0.001, frames[n - 1].t - frames[0].t);
+    return { notes: kept, tune: tune * 100, cov: Math.min(1, sum / dur), dur: dur, ai: true };
   }
 
   Learner.prototype.build = function () {
@@ -283,6 +318,6 @@
     return out;
   }
 
-  const api = { P: P, VER: 3, simplify: simplify, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
+  const api = { P: P, VER: 4, simplify: simplify, fromF0: fromF0, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
   if (node) module.exports = api; else root.UTMelody = api;
 })(typeof self !== 'undefined' ? self : this);

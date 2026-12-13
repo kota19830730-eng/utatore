@@ -7,7 +7,7 @@
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.8';
+  const VERSION = '0.9';
   const ROUNDS = 5;
   const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
   const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた
@@ -17,7 +17,7 @@
 
   const sim = (location.hash.match(/sim=([^&]+)/) || [])[1] || '';
   let store = load();
-  let ctx = null, analyser = null, buf = null, micOn = false;
+  let ctx = null, analyser = null, buf = null, micOn = false, inNode = null;
   let screen = 'home';
   let recent = [];            // さいきんの高さ（ならす）
   let rangeGot = [];
@@ -56,14 +56,15 @@
     if (sim.indexOf('osc:') === 0) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = +sim.slice(4) || 220;
       const g = ctx.createGain(); g.gain.value = 0.2;
-      o.connect(g); g.connect(analyser); o.start();
+      o.connect(g); g.connect(analyser); o.start(); inNode = g;
       micOn = true; return true;
     }
     if (sim) { micOn = true; return true; }
     try {
       // 声を加工させない（自動の音量・雑音けし・エコーけしは高さの計算をじゃまする）
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      ctx.createMediaStreamSource(stream).connect(analyser);
+      inNode = ctx.createMediaStreamSource(stream);
+      inNode.connect(analyser);
       micOn = true;
       return true;
     } catch (e) {
@@ -325,6 +326,15 @@
     screen: function () { return screen; },
     sampleRate: function () { return ctx ? ctx.sampleRate : 48000; },
     frame: function () { if (!analyser) return null; analyser.getFloatTimeDomainData(buf); return buf; },
+    // マイクの音を とぎれなく受けとる（AI 用）。fn(Float32Array, sampleRate)。返すもの＝止める関数
+    tap: function (fn) {
+      if (!ctx || !inNode || !ctx.createScriptProcessor) return null;
+      const sp = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+      mute.gain.value = 0;
+      sp.onaudioprocess = function (e) { fn(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); };
+      inNode.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+      return function () { try { inNode.disconnect(sp); } catch (e) {} try { sp.disconnect(); mute.disconnect(); } catch (e) {} sp.onaudioprocess = null; };
+    },
     store: function () { return store; }, save: save,
     ctx: function () { return ctx; }, chime: chime,
     // 音を 出す だけ（マイクは つかわない）：リズムの れんしゅう

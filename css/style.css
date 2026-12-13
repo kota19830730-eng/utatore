@@ -134,6 +134,12 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .field .btn { flex: 0 0 auto; letter-spacing: .04em; }
 .field + .err { margin-top: 10px; }
 .picks { margin-top: 18px; min-height: 0; overflow-y: auto; }
+/* AI を入れる欄（YouTube の画面）：黒い線の箱。字は左・ボタンは下 */
+.ai { margin-top: 16px; border-left: 6px solid var(--fg); padding: 2px 0 2px 12px; }
+.ai__txt { font-size: 13.5px; line-height: 1.65; }
+.ai__txt b { display: block; font-size: 15px; font-weight: 900; }
+.ai .btn { width: 100%; margin-top: 8px; min-height: 48px; font-size: 15px; letter-spacing: .06em; }
+.ai .btn:disabled { opacity: .45; }
 .picks > div { margin-top: 6px; border-bottom: 2px solid var(--fg); }
 .pick { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; padding: 9px 0; border-top: 2px solid var(--fg); font-size: 14.5px; font-weight: 700; }
 .pick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

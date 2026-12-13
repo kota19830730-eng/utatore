@@ -8,7 +8,7 @@
    テスト用：#sim=song:ok／off／res／src／ytpick／yt／guide／guideres／learn／learnres（にせの声で画面を出す） */
 (function () {
   'use strict';
-  const A = window.UTApp, $ = A.$, SG = window.UTSong, Y = window.UTYt, ME = window.UTMelody;
+  const A = window.UTApp, $ = A.$, SG = window.UTSong, Y = window.UTYt, ME = window.UTMelody, AI = window.UTAi;
   const SIM = A.sim.indexOf('song') === 0, MODE = SIM ? A.sim.slice(5) : '';
   const PICKS = 6;           // 履歴に出す数
   const SEG_MS = 10000;      // 結果のグラフ：10 秒ごと
@@ -41,6 +41,15 @@
       learn: !!learn, L: learn ? new ME.Learner(A.sampleRate()) : null, built: [], builtAt: 0, live: null,
       guide: src && !learn ? guideOf(src.id) : null, gk: 0, gkVote: 0, gkN: 0, gc: null, hits: [], ps: 0 };
     clk.last = -1;
+    // AI が入っていれば、聞かせる回のマイクの音を とぎれなく AI にも渡す（今のやり方も いっしょに動かして、だめなときの代わりにする）
+    if (learn && src && !SIM && AI && AI.status() === 'ready') {
+      const my = T;
+      try {
+        my.ai = new AI.Session();
+        my.tapStop = A.tap(function (blk, sr) { if (T !== my || ytState !== 1) return; my.ai.push(blk, sr, vsec(A.now())); });
+        if (!my.tapStop) my.ai = null;
+      } catch (e) { my.ai = null; }
+    }
     $('songPct').textContent = '--';
     $('songUnit').textContent = learn ? '% 記録' : '% 一致';
     $('songNum').classList.remove('is-ok');
@@ -53,7 +62,7 @@
     requestAnimationFrame(size);
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
   }
-  function stop() { try { if (lock) lock.release(); } catch (e) {} lock = null; }
+  function stop() { try { if (lock) lock.release(); } catch (e) {} lock = null; if (T && T.tapStop) { T.tapStop(); T.tapStop = null; } }
   function setState(t) { const el = $('songState'); if (el.textContent !== t) el.textContent = t; }
   function say(t, cls) { const el = $('songSay'); if (el.textContent !== t) el.textContent = t; el.className = 'say' + (cls ? ' ' + cls : ''); }
 
@@ -141,6 +150,8 @@
     });
     $('ytPicksBox').hidden = !list.length;
     const e = $('ytErr'); e.textContent = err || ''; e.hidden = !err;
+    aiBox();
+    if (AI && AI.status() === 'ready' && !SIM) AI.verify().then(function (ok) { if (!ok) aiBox(); });
     A.show('yt');
   }
   async function go(v, learn) { if (await A.startAudio()) start(v, learn); else A.show('home'); }
@@ -153,7 +164,7 @@
   }
   function saveGuide(g) {
     const st = A.store(), gs = st.guides || (st.guides = {});
-    gs[src.id] = { v: ME.VER, n: ME.pack(g), tune: Math.round(g.tune), cov: Math.round(g.cov * 100), at: Date.now() };
+    gs[src.id] = { v: ME.VER, ai: g.ai ? 1 : 0, n: ME.pack(g), tune: Math.round(g.tune), cov: Math.round(g.cov * 100), at: Date.now() };
     const ids = Object.keys(gs);
     if (ids.length > G_MAX) { ids.sort(function (a, b) { return gs[a].at - gs[b].at; }); ids.slice(0, ids.length - G_MAX).forEach(function (id) { delete gs[id]; }); }
     A.save();
@@ -251,7 +262,7 @@
       if (t - T.builtAt > 1200) { T.built = T.L.build().notes; T.builtAt = t; }
     }
     T.ps = ps;
-    setState('メロディを記録中');
+    setState(T.ai ? 'メロディを記録中・AI' : 'メロディを記録中');
     let dur = SIM ? 60 : 0;
     try { if (!SIM && player.getDuration) dur = player.getDuration() || 0; } catch (e) {}
     $('songPct').textContent = dur > 0 ? Math.min(100, Math.round(ps / dur * 100)) : '--';
@@ -385,7 +396,12 @@
     if (t && t.yt) { try { const d = player && player.getVideoData && player.getVideoData(); if (d && d.title) src.title = String(d.title).slice(0, 80); } catch (e) {} }
     unmount();
     if (!t) { A.show('home'); return; }
-    if (t.learn) { T = null; learnDone(SIM ? { notes: fakeGuide(60), tune: 0, cov: 0.62, dur: 60 } : t.L.build()); return; }
+    if (t.learn) {
+      T = null;
+      const old = SIM ? { notes: fakeGuide(60), tune: 0, cov: 0.62, dur: 60 } : t.L.build();
+      if (t.ai) finishAi(t, old); else learnDone(old);
+      return;
+    }
     const gd = !!t.guide, all = t.sung + (gd ? t.out : 0);
     const few = all < MIN_SUNG_MS || (gd && t.sung < 3000);
     const rate = t.sung ? t.ok / t.sung : 0;
@@ -442,16 +458,57 @@
     T = null;
     A.show('songres');
   }
+  // AI のある聞かせる回のおわり：のこりを計算してからバーにする。だめなら今のやり方のガイド
+  function finishAi(t, old) {
+    const ai = t.ai, p = ai.finish(), total = Math.max(0.5, ai.pending), vid = src;
+    say('AIで仕上げ中。少し待つ', ''); setState('AIで仕上げ中');
+    $('songUnit').textContent = '% 仕上げ'; $('songPct').textContent = '0';
+    const timer = setInterval(function () { $('songPct').textContent = Math.max(0, Math.min(99, Math.round((1 - ai.pending / total) * 100))); }, 300);
+    p.then(function (frames) {
+      clearInterval(timer);
+      AI.release();
+      let g = null;
+      if (frames && frames.length > 200) {
+        const lag = alignLag(frames, old.notes);
+        g = ME.fromF0(frames.map(function (f) { return { t: f.t + lag, m: f.m }; }));
+        g.lag = lag; g.rt = ai.sec ? ai.ms / 1000 / ai.sec : 0;
+      }
+      // 調べるとき用（コンソールで UTAiLast）
+      window.UTAiLast = { failed: ai.failed, err: ai.err ? String(ai.err.message || ai.err) : '', frames: frames ? frames.length : 0, voiced: frames ? frames.filter(function (f) { return f.m != null; }).length : 0, bars: g ? g.notes.length : 0, lag: g ? g.lag : 0, rt: g ? g.rt : 0, oldBars: old.notes.length };
+      const use = g && g.notes.length >= 8 ? g : old;
+      if (!use.ai) use.aiFail = ai.failed ? 'err' : 'few';
+      src = vid;
+      learnDone(use, A.screen() !== 'song');
+    });
+  }
+  // AI と今のやり方のバーの 時間のずれ（−0.3〜0.3 秒）。今のやり方は 歌う回と同じ道で時間を測っているので、そちらに合わせる
+  function alignLag(frames, notes) {
+    if (!notes || notes.length < 8) return 0;
+    let best = 0, bestN = -1, zeroN = 0;
+    for (let lag = -0.3; lag <= 0.301; lag += 0.02) {
+      let n = 0;
+      for (let i = 0; i < frames.length; i += 3) {
+        const f = frames[i]; if (f.m == null) continue;
+        const gs = ME.at(notes, f.t + lag, 0);
+        if (gs.length && Math.abs(ME.diff(f.m, gs[0].m)) < 0.5) n++;
+      }
+      if (Math.abs(lag) < 0.001) zeroN = n;
+      if (n > bestN) { bestN = n; best = lag; }
+    }
+    return bestN > 60 && bestN > zeroN * 1.08 ? Math.round(best * 100) / 100 : 0;
+  }
   // 聞かせる回のおわり：バーにまとめて保存し、できあがりを見せる
-  function learnDone(g) {
+  function learnDone(g, quiet) {
     const good = g.notes.length >= 8 && g.cov >= 0.06 && g.dur >= 20;
     if (good && !SIM) { saveGuide(g); remember(null); }
+    if (quiet) return;   // 仕上げのあいだに ほかの画面へ行った：保存だけ
     const v = src, lo = g.notes.reduce(function (a, n) { return Math.min(a, n.m); }, 200), hi = g.notes.reduce(function (a, n) { return Math.max(a, n.m); }, 0);
     window.UTOut({
       label: '01 ・ SONG ・ GUIDE',
       head: good ? '<span>ガイドバー</span><b>' + g.notes.length + '</b><small>本を記録</small>' : '<em>メロディをあまり拾えませんでした</em>',
       rate: good ? 'ガイド完成' : '',
-      rows: good ? [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: 'バーのある時間', v: Math.round(g.cov * 100) + '%' }] : [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: '拾えたバー', v: g.notes.length + '本' }],
+      rows: (good ? [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: 'バーのある時間', v: Math.round(g.cov * 100) + '%' }] : [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: '拾えたバー', v: g.notes.length + '本' }])
+        .concat([{ k: '聞き取り', v: g.ai ? 'AI' : g.aiFail === 'err' ? 'かんたん（AIは失敗）' : g.aiFail ? 'かんたん（AIでは拾えず）' : 'かんたん' }]),
       plot: g.notes.length ? function (s) {
         const c = s.c, w = s.w, h = s.h, pad = 14, rows = Math.max(8, hi - lo + 1), rh = (h - pad * 2) / rows, end = Math.max(g.dur, g.notes[g.notes.length - 1].t1);
         c.fillStyle = Yc;
@@ -461,11 +518,33 @@
       hint: good ? 'この曲のガイドバーを保存しました。次からは、流れてくるバーに合わせて歌えます。同じ動画を選ぶと自動で出ます。'
         : g.dur < 20 ? '聞いた時間が短すぎました。曲を最後まで（少なくとも20秒）聞かせてください。'
         : '歌手の声が入った動画か、「ガイドメロディあり」のカラオケ動画で試してください。伴奏だけの動画にはメロディが入っていません。音量を少し上げると拾いやすくなります。',
-      fine: 'バーは、アプリがマイクで聞き取って作ったものです。伴奏の音を拾って、ところどころ間違うことがあります。端末の中だけに保存します。',
+      fine: g.ai ? 'バーは、AI（RMVPE）がこの端末の中で歌声を聞き取って作ったものです。かんたんな聞き取りより正確ですが、間違う所もあります。端末の中だけに保存します。'
+        : 'バーは、アプリがマイクで聞き取って作ったものです。伴奏の音を拾って、ところどころ間違うことがあります。端末の中だけに保存します。' + (g.aiFail === 'err' ? 'AIの聞き取りが途中で止まったので、かんたんな聞き取りで作りました。' : g.aiFail ? 'AIでは歌声をあまり拾えなかったので、かんたんな聞き取りで作りました。' : ''),
       againLabel: good ? 'このガイドで歌う' : 'もう一度聞かせる',
       again: function () { go({ id: v.id, t: 0, title: v.title || '' }, !good); }
     });
   }
+
+  /* ---------- AI を入れる（YouTube の画面） ---------- */
+  let aiErr = '';
+  function aiBox(prog) {
+    const box = $('aiBox');
+    if (!AI || !AI.supported) { box.hidden = true; return; }
+    box.hidden = false;
+    const st = SIM && /aiready/.test(location.hash) ? 'ready' : AI.status(), btn = $('btnAi');
+    if (prog != null) { $('aiTxt').innerHTML = '<b>AIを入れています ' + Math.floor(prog * 100) + '%</b>途中で止まっても、続きから入れ直せます。この画面のままお待ちください。'; btn.hidden = false; btn.disabled = true; btn.textContent = '入れています…'; return; }
+    btn.disabled = false;
+    if (st === 'ready') { $('aiTxt').innerHTML = '<b>AIでガイドバーを作ります</b>準備済み。歌声だけを聞き取るので、伴奏に強くなります。'; btn.hidden = true; return; }
+    btn.hidden = false;
+    if (st === 'partial') { $('aiTxt').innerHTML = '<b>AIの準備が途中です（' + AI.percent() + '%）</b>' + (aiErr ? '通信が切れました。' : '') + 'Wi-Fiにつないで、続きから入れてください。'; btn.textContent = '続きから入れる'; return; }
+    $('aiTxt').innerHTML = '<b>AIでガイドバーを正確に</b>はじめに1回だけ、AIのファイル（186MB）をこの端末に入れます。Wi-Fiで。声や曲はどこにも送りません。';
+    btn.textContent = 'AIを入れる（186MB）';
+  }
+  $('btnAi').addEventListener('click', function () {
+    aiErr = '';
+    aiBox(AI.percent() / 100);
+    AI.download(function (p) { if (A.screen() === 'yt') aiBox(p); }).then(function () { aiBox(); }, function (e) { aiErr = String(e && e.message || e); aiBox(); });
+  });
 
   $('btnSong').addEventListener('click', function () { A.show('songsrc'); });
   $('btnSrcBack').addEventListener('click', function () { A.show('home'); });

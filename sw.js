@@ -1,7 +1,7 @@
 /* Service Worker（うたトレ）：オフラインでも ひらける ように ファイルを ためて おく
    ファイルを 変えたら CACHE_NAME を 上げる。ファイルを ふやしたら FILES にも。
    install は cache: 'reload'（GitHub Pages の 10分 キャッシュで 古い ファイルが 入るのを ふせぐ） */
-const CACHE_NAME = 'utatore-v6';
+const CACHE_NAME = 'utatore-v7';
 const FONT_CACHE = 'utatore-fonts-v1';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',

@@ -11,9 +11,9 @@
   const N = SG.N;
   const LO = 48, HI = 84, RES = 10;            // ド3〜ド6・10 セントきざみ
   const BINS = (HI - LO) * RES + 1;
-  const HARM = 6, DECAY = 0.8, K = 4;
-  const UNVOICED = 0.58, JUMP = 0.05, ONOFF = 0.18;   // 道えらびの重み
-  const MIN_NOTE = 0.14, GAP = 0.12;
+  const K = 4;
+  // 道えらびの重みと、バーのまとめ方（P は検査から変えられる）
+  const P = { UNVOICED: 0.45, JUMP: 0.05, ONOFF: 0.18, MIN_NOTE: 0.14, GAP: 0.12, SHORT: 0.3, JOIN: 0.3, LONE: 0.5, LONE_GAP: 1.0, FOLD: 9, SIMPLE: 1, HARM: 6, DECAY: 0.8 };
 
   function Learner(sr) {
     this.sr = sr;
@@ -40,7 +40,7 @@
         const f = (i + (den ? 0.5 * (a - d) / den : 0)) * binHz;
         const w = Math.sqrt(m);
         let g = 1;
-        for (let h = 1; h <= HARM; h++, g *= DECAY) {
+        for (let h = 1; h <= P.HARM; h++, g *= P.DECAY) {
           const midi = 69 + 12 * Math.log2(f / h / 440);
           if (midi < LO) break;
           if (midi > HI) continue;
@@ -79,15 +79,15 @@
     for (let i = 0; i < n; i++) {
       const c = frames[i].c, row = new Float64Array(c.length + 1), bk = new Int8Array(c.length + 1);
       for (let j = 0; j <= c.length; j++) {
-        const emit = j === c.length ? UNVOICED : 1 - Math.min(1, c[j][1] / ref);
+        const emit = j === c.length ? P.UNVOICED : 1 - Math.min(1, c[j][1] / ref);
         if (i === 0) { row[j] = emit; bk[j] = -1; continue; }
         const pc = frames[i - 1].c, prev = cost[i - 1];
         let best = Infinity, bj = 0;
         for (let p = 0; p <= pc.length; p++) {
           let tr;
           if (p === pc.length && j === c.length) tr = 0;
-          else if (p === pc.length || j === c.length) tr = ONOFF;
-          else tr = JUMP * Math.min(12, Math.abs(c[j][0] - pc[p][0]));
+          else if (p === pc.length || j === c.length) tr = P.ONOFF;
+          else tr = P.JUMP * Math.min(12, Math.abs(c[j][0] - pc[p][0]));
           const v = prev[p] + tr;
           if (v < best) { best = v; bj = p; }
         }
@@ -102,7 +102,53 @@
     return path;
   }
 
+  // 歌いやすい形にまとめる：オクターブの とびをたたむ → 細切れを となりへ → 同じ音をつなぐ → ぽつんと はなれた短いバーをすてる
+  function len(x) { return x.t1 - x.t0; }
+  function joinSame(a, gap) {
+    const out = [];
+    a.forEach(function (x) { const l = out[out.length - 1]; if (l && l.m === x.m && x.t0 - l.t1 <= gap) l.t1 = Math.max(l.t1, x.t1); else out.push(x); });
+    return out;
+  }
+  function simplify(notes) {
+    if (!notes.length) return notes;
+    // 1) オクターブをたたむ（判定はオクターブを問わないので、絵だけ なめらかに）。
+    //    すぐ前のバーから FOLD 半音より大きく とぶときだけ、前のバーに近いオクターブへ。全体のまん中から 14 半音より はなれない
+    const ws = [];
+    notes.forEach(function (x) { for (let k = Math.max(1, Math.round(len(x) / 0.05)); k > 0; k--) ws.push(x.m); });
+    ws.sort(function (a, b) { return a - b; });
+    const mid = ws[Math.floor(ws.length / 2)];
+    let prev = null;
+    notes.forEach(function (x) {
+      if (prev && x.t0 - prev.t1 < 1 && Math.abs(x.m - prev.m) > P.FOLD) x.m += 12 * Math.round((prev.m - x.m) / 12);
+      while (x.m - mid > 14) x.m -= 12;
+      while (mid - x.m > 14) x.m += 12;
+      prev = x;
+    });
+    let a = joinSame(notes, P.GAP);
+    // 2) 細切れ（SHORT より短い）を、短い順に となりへ まとめる。となりが 2 半音より遠い／はなれている ときは すてる
+    for (;;) {
+      let bi = -1, bl = P.SHORT;
+      for (let i = 0; i < a.length; i++) if (len(a[i]) < bl) { bl = len(a[i]); bi = i; }
+      if (bi < 0) break;
+      const x = a[bi], L = a[bi - 1], R = a[bi + 1];
+      const okL = L && x.t0 - L.t1 <= P.GAP && Math.abs(L.m - x.m) <= 2, okR = R && R.t0 - x.t1 <= P.GAP && Math.abs(R.m - x.m) <= 2;
+      if (okL && (!okR || len(L) >= len(R))) L.t1 = x.t1;
+      else if (okR) R.t0 = x.t0;
+      a.splice(bi, 1);
+      a = joinSame(a, P.GAP);
+    }
+    // 3) 同じ音は 少しの すきまなら 1本に
+    a = joinSame(a, P.JOIN);
+    // 4) ぽつんと はなれた短いバー（伴奏を拾ったもの が多い）
+    return a.filter(function (x, i) {
+      if (len(x) >= P.LONE) return true;
+      const L = a[i - 1], R = a[i + 1];
+      return (L && x.t0 - L.t1 <= P.LONE_GAP) || (R && R.t0 - x.t1 <= P.LONE_GAP);
+    });
+  }
+
   Learner.prototype.build = function () {
+    const GAP = P.GAP, MIN_NOTE = P.MIN_NOTE;
     const fr = this.frames, n = fr.length;
     const empty = { notes: [], tune: 0, cov: 0, dur: 0 };
     if (n < 10) return empty;
@@ -141,7 +187,8 @@
       if (last && last.m === r.m && r.t0 - last.t1 <= GAP) { last.t1 = r.t1; return; }
       notes.push(r);
     });
-    const kept = notes.filter(function (x) { return x.t1 - x.t0 >= MIN_NOTE; });
+    let kept = notes.filter(function (x) { return x.t1 - x.t0 >= MIN_NOTE; });
+    if (P.SIMPLE) kept = simplify(kept);
     let sum = 0;
     kept.forEach(function (x) { x.t0 = Math.max(0, x.t0); sum += x.t1 - x.t0; });
     const dur = Math.max(0.001, fr[n - 1].t - fr[0].t);
@@ -162,6 +209,6 @@
     return out;
   }
 
-  const api = { Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
+  const api = { P: P, VER: 2, simplify: simplify, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
   if (node) module.exports = api; else root.UTMelody = api;
 })(typeof self !== 'undefined' ? self : this);

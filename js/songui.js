@@ -27,7 +27,9 @@
   function guideOf(id) {
     if (SIM) return MODE === 'guide' || MODE === 'guideres' ? fakeGuide(60) : null;
     const g = (A.store().guides || {})[id];
-    return g && g.n && g.n.length ? ME.unpack(g.n) : null;
+    if (!(g && g.n && g.n.length)) return null;
+    const notes = ME.unpack(g.n);
+    return g.v >= ME.VER ? notes : ME.simplify(notes);   // 前の版で作ったガイドは、読むときに まとめ直す
   }
   function hasGuide(id) { return !!((A.store().guides || {})[id]); }
 
@@ -151,7 +153,7 @@
   }
   function saveGuide(g) {
     const st = A.store(), gs = st.guides || (st.guides = {});
-    gs[src.id] = { n: ME.pack(g), tune: Math.round(g.tune), cov: Math.round(g.cov * 100), at: Date.now() };
+    gs[src.id] = { v: ME.VER, n: ME.pack(g), tune: Math.round(g.tune), cov: Math.round(g.cov * 100), at: Date.now() };
     const ids = Object.keys(gs);
     if (ids.length > G_MAX) { ids.sort(function (a, b) { return gs[a].at - gs[b].at; }); ids.slice(0, ids.length - G_MAX).forEach(function (id) { delete gs[id]; }); }
     A.save();

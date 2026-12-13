@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>うたトレ AI試験</title>
+<meta name="robots" content="noindex">
+<style>
+  /* うたトレの見た目のきまり：黄 #e4ff3c・黒 #0c0c0c・白 #f4f4f0・灰。角丸・影・絵文字なし */
+  :root { --y: #e4ff3c; --k: #0c0c0c; --w: #f4f4f0; --g: #8a8a84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--y); color: var(--k); font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 500; line-height: 1.6; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 20px 60px; }
+  .tag { font: italic 800 13px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .14em; }
+  h1 { font-size: 30px; font-weight: 900; margin: 6px 0 14px; line-height: 1.25; }
+  p { margin: 0 0 12px; font-size: 15px; }
+  .note { border-left: 6px solid var(--k); padding: 4px 0 4px 12px; margin: 16px 0 22px; font-size: 14px; }
+  button { display: block; width: 100%; margin: 0 0 12px; padding: 18px 16px; border: 3px solid var(--k); background: var(--k); color: var(--y); font: 900 18px/1.2 "Noto Sans JP", system-ui, sans-serif; text-align: left; cursor: pointer; }
+  button.sub { background: transparent; color: var(--k); }
+  button:disabled { opacity: .35; cursor: default; }
+  .step { font: italic 800 15px/1 "Barlow Condensed", system-ui, sans-serif; margin-right: 10px; }
+  #state { background: var(--k); color: var(--w); padding: 16px; margin: 18px 0 12px; min-height: 92px; }
+  #state b { display: block; color: var(--y); font: italic 800 44px/1 "Barlow Condensed", system-ui, sans-serif; margin: 4px 0 6px; }
+  #state small { color: var(--g); font-size: 13px; }
+  pre { background: var(--w); padding: 14px; font: 13px/1.55 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; margin: 0 0 12px; min-height: 60px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tag">UTATORE · AI TEST</div>
+  <h1>AIの聞き取りが<br>この端末で動くか試す</h1>
+  <p>曲から歌声の高さを取り出すAI（RMVPE）を、この端末の中で動かして速さを測ります。マイクは使いません。声や記録はどこにも送りません。</p>
+  <div class="note">はじめにAIのファイル（186MB）を取ってきます。Wi-Fiで開いてください。2回目からは端末にしまったものを使います。<br>アプリが新しい版になると、このファイルは自動で消えます。</div>
+
+  <button id="b1"><span class="step">1</span>AIを読み込む（186MB）</button>
+  <button id="b2" disabled><span class="step">2</span>速さを測る（ふつうの方式）</button>
+  <button id="b3" disabled><span class="step">3</span>速さを測る（WebGPU方式）</button>
+
+  <div id="state"><small>状態</small><b>--</b><span id="msg">1 を押してください。</span></div>
+
+  <p>結果（終わったら「コピー」を押して、そのまま送ってください）</p>
+  <pre id="log"></pre>
+  <button class="sub" id="bc">結果をコピー</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.all.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const MODEL_URL = 'https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx';
+  const MODEL_SIZE = 185845903;
+  const CACHE = 'utatore-ai-test';
+  const SR = 16000, SEC = 30, CHUNK = 10;      // 30 秒の音を 10 秒ずつ（実際のアプリと同じく、少しずつ計算する）
+  const $ = function (id) { return document.getElementById(id); };
+  const lines = [];
+  let model = null;
+
+  function log(s) { lines.push(s); $('log').textContent = lines.join('\n'); try { console.log('[AITEST] ' + s); } catch (e) {} }
+  function state(big, msg) { $('state').querySelector('b').textContent = big; $('msg').textContent = msg; }
+  function mb(x) { return (x / 1e6).toFixed(0) + 'MB'; }
+  function heap() { try { return performance.memory ? '・JSのメモリ ' + mb(performance.memory.usedJSHeapSize) : ''; } catch (e) { return ''; } }
+
+  // 端末のようす
+  const ua = navigator.userAgent;
+  log('端末: ' + (ua.match(/\(([^)]+)\)/) || ['', ua])[1]);
+  log('Chrome: ' + ((ua.match(/Chrome\/([\d.]+)/) || [])[1] || '?') + '・メモリ ' + (navigator.deviceMemory || '?') + 'GB以上・CPU ' + (navigator.hardwareConcurrency || '?') + '個・WebGPU ' + (navigator.gpu ? 'あり' : 'なし'));
+  if (!window.ort) log('AIを動かす部品が読み込めませんでした（電波を確認して開き直す）');
+
+  // ---- 1. 読み込み ----
+  async function loadModel() {
+    $('b1').disabled = true;
+    const t0 = performance.now();
+    let buf = null, from = '';
+    try {
+      const c = await caches.open(CACHE);
+      const hit = await c.match(MODEL_URL);
+      if (hit) { buf = await hit.arrayBuffer(); from = '端末にしまったもの'; }
+      else {
+        const res = await fetch(MODEL_URL);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const total = +res.headers.get('content-length') || MODEL_SIZE;
+        const reader = res.body.getReader(), parts = [];
+        let got = 0, last = 0;
+        for (;;) {
+          const r = await reader.read();
+          if (r.done) break;
+          parts.push(r.value); got += r.value.length;
+          const now = performance.now();
+          if (now - last > 250) { last = now; state(Math.floor(got / total * 100) + '%', '取ってきています… ' + mb(got) + ' / ' + mb(total)); }
+        }
+        const u8 = new Uint8Array(got); let o = 0;
+        parts.forEach(function (p) { u8.set(p, o); o += p.length; });
+        parts.length = 0;
+        buf = u8.buffer; from = 'ネット';
+        try { await c.put(MODEL_URL, new Response(u8)); } catch (e) { log('（端末にしまえませんでした: ' + e.message + '）'); }
+      }
+      const t1 = performance.now();
+      log('1. 読み込み（' + from + '） ' + ((t1 - t0) / 1000).toFixed(1) + '秒・' + mb(buf.byteLength) + heap());
+      model = new Uint8Array(buf);
+      state('OK', '読み込みました。2 を押してください。');
+      $('b2').disabled = false; $('b3').disabled = !navigator.gpu;
+      if (!navigator.gpu) log('3. WebGPU: この端末のChromeでは使えません');
+    } catch (e) {
+      log('1. 読み込みに失敗: ' + e.message);
+      state('NG', '読み込めませんでした。電波を確認して、もう一度押してください。');
+      $('b1').disabled = false;
+    }
+  }
+
+  // ---- 試しの音：歌声ふう（倍音・ビブラート）＋和音の伴奏。メロディが分かっているので、正しく計算できたかも見る ----
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function makeSong() {
+    const TUNE = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62, 0, 64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 62, 60, 60, 0, 69, 67, 72, 71, 69, 67, 65, 64, 62, 67, 60, 0];
+    const CH = [[48, 55, 60, 64], [43, 55, 59, 62], [45, 57, 60, 64], [41, 53, 57, 60]];
+    const n = SR * SEC, x = new Float32Array(n), BEAT = 0.5, truth = new Array(Math.ceil(SEC * 100));
+    let vph = 0; const cph = new Float64Array(16);
+    let seed = 5; const rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, k = Math.floor(t / BEAT), m = TUNE[k % TUNE.length], e = t - k * BEAT;
+      let s = 0;
+      if (m && e < BEAT - 0.04) {
+        const env = Math.min(1, e / 0.03) * Math.min(1, (BEAT - 0.04 - e) / 0.03);
+        const f = hz(m + (e > 0.2 ? 0.25 * Math.sin(2 * Math.PI * 5.5 * e) : -0.4 * Math.exp(-e / 0.05)));
+        vph += 2 * Math.PI * f / SR;
+        const hs = [1, 0.7, 0.5, 0.35, 0.2, 0.12];
+        for (let h = 0; h < hs.length; h++) s += hs[h] * Math.sin(vph * (h + 1));
+        s *= env;
+      }
+      const ch = CH[Math.floor(t / 2) % 4], cenv = Math.exp(-(t % 1) * 2.2);
+      let acc = 0;
+      for (let j = 0; j < 4; j++) for (let h = 0; h < 4; h++) { const q = j * 4 + h; cph[q] += 2 * Math.PI * hz(ch[j]) * (h + 1) / SR; acc += Math.sin(cph[q]) * 0.5 / (h + 1); }
+      x[i] = (s + acc * cenv * 0.8 + (rnd() - 0.5) * 0.05) * 0.12;
+    }
+    for (let f = 0; f < truth.length; f++) { const t = f * 0.01, k = Math.floor(t / BEAT), e = t - k * BEAT; truth[f] = (e > 0.08 && e < BEAT - 0.08) ? TUNE[k % TUNE.length] || null : undefined; }
+    return { x: x, truth: truth };
+  }
+  // 360 本 → 高さ（MIDI）。歌っているとみなす境目 0.35
+  function decode(sal, T, off, out) {
+    for (let t = 0; t < T; t++) {
+      let bi = 0, bv = -1; const o = t * 360;
+      for (let k = 0; k < 360; k++) if (sal[o + k] > bv) { bv = sal[o + k]; bi = k; }
+      let s = 0, w = 0;
+      for (let k = Math.max(0, bi - 4); k <= Math.min(359, bi + 4); k++) { s += sal[o + k] * (1997.3794084376191 + 20 * k); w += sal[o + k]; }
+      out[off + t] = bv >= 0.35 ? 69 + 12 * Math.log2(10 * Math.pow(2, s / w / 1200) / 440) : null;
+    }
+  }
+
+  // ---- 2・3. 速さ ----
+  async function bench(ep, label, btn) {
+    $('b2').disabled = $('b3').disabled = true;
+    try {
+      state('…', label + '：準備しています');
+      await new Promise(function (r) { setTimeout(r, 50); });
+      ort.env.wasm.numThreads = 1;      // GitHub Pages では処理を何本も同時に走らせられない（アプリと同じ条件で測る）
+      const t0 = performance.now();
+      const sess = await ort.InferenceSession.create(model, { executionProviders: ep });
+      const t1 = performance.now();
+      log(label + ': 準備 ' + ((t1 - t0) / 1000).toFixed(1) + '秒' + heap());
+      const song = makeSong(), f0 = new Array(song.truth.length).fill(null);
+      let calc = 0;
+      for (let s = 0; s < SEC; s += CHUNK) {
+        state(Math.round(s / SEC * 100) + '%', label + '：計算しています（' + s + '〜' + (s + CHUNK) + '秒）');
+        await new Promise(function (r) { setTimeout(r, 30); });
+        const part = song.x.subarray(s * SR, (s + CHUNK) * SR);
+        const c0 = performance.now();
+        const r = await sess.run({ audio: new ort.Tensor('float32', part, [1, part.length]) });
+        const dt = performance.now() - c0;
+        calc += dt;
+        const out = r.salience;
+        decode(out.data, Math.min(out.dims[1], CHUNK * 100), s * 100, f0);
+        log('  ' + s + '〜' + (s + CHUNK) + '秒の音 → ' + (dt / 1000).toFixed(1) + '秒' + heap());
+      }
+      let n = 0, ok = 0;
+      song.truth.forEach(function (m, i) { if (m === undefined || m === null) return; n++; if (f0[i] != null && Math.abs(f0[i] - m) <= 0.5) ok++; });
+      const ratio = calc / 1000 / SEC;
+      log(label + ': ' + SEC + '秒の音に ' + (calc / 1000).toFixed(1) + '秒（曲の長さの ' + Math.round(ratio * 100) + '%）・聞き取りの正しさ ' + Math.round(ok / n * 100) + '%');
+      state(Math.round(ratio * 100) + '%', label + '：曲の長さの ' + Math.round(ratio * 100) + '% の時間で計算できました（100% より小さければ、曲を聞かせている間に間に合います）。');
+      try { await sess.release(); } catch (e) {}
+    } catch (e) {
+      log(label + ': 失敗 ' + (e && e.message ? e.message : e));
+      state('NG', label + 'では動きませんでした。');
+    }
+    $('b2').disabled = false; $('b3').disabled = !navigator.gpu;
+  }
+
+  $('b1').onclick = loadModel;
+  // #auto＝ボタンを押さずに 1→2 を流す（パソコンでの検査用）
+  if (location.hash === '#auto') loadModel().then(function () { return model && bench(['wasm'], '2. ふつうの方式'); }).then(function () { log('[DONE]'); });
+  $('b2').onclick = function () { bench(['wasm'], '2. ふつうの方式'); };
+  $('b3').onclick = function () { bench(['webgpu'], '3. WebGPU方式'); };
+  $('bc').onclick = function () {
+    const t = lines.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $('bc').textContent = 'コピーしました'; }, function () {
+      const r = document.createRange(); r.selectNodeContents($('log')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('bc').textContent = '選んだ所を長押しでコピー';
+    });
+  };
+})();
+</script>
+</body>
+</html>

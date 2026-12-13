@@ -7,7 +7,7 @@
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.4';
+  const VERSION = '0.5';
   const ROUNDS = 5;
   const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
   const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた
@@ -68,7 +68,7 @@
       return true;
     } catch (e) {
       const el = $('micErr');
-      el.textContent = 'マイクが使えませんでした。ブラウザで「マイクを許可」を選んで、もういちど押してください。';
+      el.textContent = 'マイクが使えませんでした。ブラウザで「マイクを許可」を選んで、もう一度押してください。';
       el.hidden = false;
       return false;
     }
@@ -123,7 +123,7 @@
   function startRange() {
     rangeGot = []; recent = [];
     $('ring').style.setProperty('--p', 0);
-    $('ringTxt').textContent = 'まっています';
+    $('ringTxt').textContent = '待機中';
     show('range');
   }
   function tickRange() {
@@ -131,7 +131,7 @@
     if (m != null) rangeGot.push(m);
     const p = Math.min(1, rangeGot.length / RANGE_FRAMES);
     $('ring').style.setProperty('--p', p);
-    $('ringTxt').textContent = m != null ? 'そのまま' : rangeGot.length ? 'つづけて' : 'まっています';
+    $('ringTxt').textContent = m != null ? 'そのまま' : rangeGot.length ? '続けて' : '待機中';
     if (p >= 1) {
       // 声のはんいのまん中に近づける（低すぎ・高すぎのお手本は出しにくい）
       store.base = Math.max(45, Math.min(74, Math.round(P.median(rangeGot))));
@@ -157,7 +157,7 @@
     Array.prototype.forEach.call($('dots').children, function (el, k) {
       el.className = 'dot' + (k < S.i ? (S.res[k].ok ? ' is-ok' : ' is-skip') : k === S.i ? ' is-now' : '');
     });
-    say('聞いて', false);
+    say('手本を聞く', false);
     $('holdFill').style.width = '0';
     playRef(S.target);
     S.listenAt = muteUntil;
@@ -171,13 +171,13 @@
     S.d = d;
     S.trail.push({ t: t, d: d });
     while (S.trail.length && t - S.trail[0].t > 4000) S.trail.shift();
-    if (t < muteUntil) say('聞いて', false);
-    else if (d == null) { say('同じ高さで「あー」', false); S.hold = Math.max(0, S.hold - dt * 0.5); }
-    else if (Math.abs(d) <= IN_TOL) { say('そのまま、のばす', true); S.hold += dt; }
+    if (t < muteUntil) say('手本を聞く', false);
+    else if (d == null) { say('同じ高さで声を出す', false); S.hold = Math.max(0, S.hold - dt * 0.5); }
+    else if (Math.abs(d) <= IN_TOL) { say('そのまま伸ばす', true); S.hold += dt; }
     else {
       S.hold = Math.max(0, S.hold - dt * 0.5);
       const near = Math.abs(d) <= 1.5;
-      say(d > 0 ? (near ? 'おしい。もう少しひくく' : '高い。ひくくする') : (near ? 'おしい。もう少し高く' : 'ひくい。高くする'), false);
+      say(d > 0 ? (near ? '惜しい。もう少し低く' : '高い。下げる') : (near ? '惜しい。もう少し高く' : '低い。上げる'), false);
     }
     $('holdFill').style.width = Math.min(100, S.hold / HOLD_MS * 100) + '%';
     if (S.hold >= HOLD_MS) finishRound(true);
@@ -187,7 +187,7 @@
     if (!S || S.done) return;
     S.done = true;
     S.res.push({ ok: ok, ms: Math.max(0, now() - S.listenAt) });
-    if (ok) { say('ぴったり', true); $('holdFill').style.width = '100%'; chime(); }
+    if (ok) { say('一致', true); $('holdFill').style.width = '100%'; chime(); }
     setTimeout(function () {
       S.i++;
       if (S.i >= ROUNDS) showResult(); else beginRound();
@@ -208,21 +208,21 @@
   /* ---------- けっか ---------- */
   function showResult() {
     const okN = S.res.filter(function (r) { return r.ok; }).length;
-    $('resHead').textContent = ROUNDS + 'つのうち ' + okN + 'つ ぴったり';
+    $('resNum').textContent = okN; $('resDen').textContent = '/ ' + ROUNDS + ' 一致';
     const ul = $('resList'); ul.innerHTML = '';
     S.res.forEach(function (r, i) {
       const li = document.createElement('li');
       if (r.ok) li.className = 'is-ok';
-      li.innerHTML = '<span class="mark"></span><span>' + (i + 1) + 'つめの音</span><span class="sec">' + (r.ok ? (r.ms / 1000).toFixed(1) + ' 秒' : 'とばした') + '</span>';
+      li.innerHTML = '<span class="mark"></span><span>' + (i + 1) + '音目</span><span class="sec">' + (r.ok ? (r.ms / 1000).toFixed(1) + ' 秒' : 'スキップ') + '</span>';
       ul.appendChild(li);
     });
     const oks = S.res.filter(function (r) { return r.ok; });
     const avg = oks.length ? oks.reduce(function (a, r) { return a + r.ms; }, 0) / oks.length : 0;
     const log = store.log || (store.log = []);
     const prev = log.length ? log[log.length - 1] : null;
-    $('resHint').textContent = !oks.length ? 'お手本を何度も聞いて、ゆっくり合わせてみましょう。'
+    $('resHint').textContent = !oks.length ? '手本を繰り返し聞いて、ゆっくり合わせてみましょう。'
       : prev && prev.avg && avg < prev.avg ? '合わせるまで平均 ' + (avg / 1000).toFixed(1) + ' 秒。前回（' + (prev.avg / 1000).toFixed(1) + ' 秒）より早くなりました。'
-      : '合わせるまで平均 ' + (avg / 1000).toFixed(1) + ' 秒。早く合うほど、耳と声がつながってきたしるしです。';
+      : '合わせるまで平均 ' + (avg / 1000).toFixed(1) + ' 秒。早く合うほど、耳と声がつながってきた証拠です。';
     log.push({ at: new Date().toISOString().slice(0, 10), ok: okN, n: ROUNDS, avg: Math.round(avg) });
     if (log.length > 200) log.shift();
     save();
@@ -248,20 +248,20 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, lw, lh);
     // 半音ごとの線
-    c.strokeStyle = 'rgba(255,255,255,.055)'; c.lineWidth = 1;
+    c.strokeStyle = 'rgba(244,244,240,.09)'; c.lineWidth = 1;
     for (let k = -6; k <= 6; k++) { const y = Math.round(yOf(k)) + 0.5; c.beginPath(); c.moveTo(0, y); c.lineTo(lw, y); c.stroke(); }
     // お手本の帯（ぴったりのはんい）
     const inNow = S && S.d != null && Math.abs(S.d) <= IN_TOL;
-    c.fillStyle = inNow ? 'rgba(95,211,154,.30)' : 'rgba(95,211,154,.11)';
+    c.fillStyle = inNow ? 'rgba(228,255,60,.34)' : 'rgba(228,255,60,.13)';
     const bt = yOf(IN_TOL), bb = yOf(-IN_TOL);
     c.fillRect(0, bt, lw, bb - bt);
-    c.fillStyle = 'rgba(232,230,223,.55)'; c.font = '500 12px ' + getComputedStyle(document.body).fontFamily;
+    c.fillStyle = 'rgba(244,244,240,.6)'; c.font = '700 12px ' + getComputedStyle(document.body).fontFamily;
     c.textAlign = 'right'; c.textBaseline = 'middle';
-    c.fillText('お手本', lw - 14, yOf(0));
+    c.fillText('手本', lw - 14, yOf(0));
     if (!S) return;
     // 声のあと（右はしがいま）
     const bx = lw * 0.7, t = now(), pxPerMs = bx / 4000;
-    c.strokeStyle = '#f0a437'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = '#8a8a84'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
     let open = false;
     c.beginPath();
     S.trail.forEach(function (p) {
@@ -273,14 +273,14 @@
     // いまの声の玉
     if (S.d != null) {
       const y = yOf(S.d);
-      c.fillStyle = inNow ? '#5fd39a' : '#f0a437';
-      if (inNow) { c.shadowColor = '#5fd39a'; c.shadowBlur = 20; }
-      c.beginPath(); c.arc(bx, y, 9, 0, Math.PI * 2); c.fill();
+      c.fillStyle = inNow ? '#e4ff3c' : '#f4f4f0';
+      
+      c.beginPath(); c.arc(bx, y, 10, 0, Math.PI * 2); c.fill();
       c.shadowBlur = 0;
       // どっちへ動かすかの矢じるし
       if (!inNow) {
         const dir = S.d > 0 ? 1 : -1;   // 高い → 下へ
-        c.fillStyle = '#e8e6df';
+        c.fillStyle = '#f4f4f0';
         c.beginPath(); c.moveTo(bx - 7, y + dir * 18); c.lineTo(bx + 7, y + dir * 18); c.lineTo(bx, y + dir * 28); c.closePath(); c.fill();
       }
     }
@@ -299,7 +299,7 @@
   // テスト用（#…&snap）：headless Chrome の 画面写真は canvas が 写らない ことが ある → 絵を 親の 背景にも うつす
   if (sim && /snap/.test(location.hash)) setInterval(function () {
     Array.prototype.forEach.call(document.querySelectorAll('.scr:not([hidden]) canvas'), function (cv) {
-      try { cv.parentNode.style.background = '#0a0c0f url(' + cv.toDataURL() + ') 0 0 / 100% 100% no-repeat'; } catch (e) {}
+      try { cv.parentNode.style.background = '#0c0c0c url(' + cv.toDataURL() + ') 0 0 / 100% 100% no-repeat'; } catch (e) {}
     });
   }, 400);
   window.addEventListener('resize', function () { if (screen === 'match') sizeLane(); });

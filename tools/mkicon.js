@@ -1,5 +1,5 @@
 // アイコンを 作る: node tools/mkicon.js → assets/icon-512.png, icon-192.png
-// 依存なし（zlib だけ）。こい 青みどりの 地に、オレンジの 声の 線と みどりの 点。
+// 依存なし（zlib だけ）。黄（#e4ff3c）の 地に、黒い 声の 線と 黒い 点（v0.5 スポーツ計測）。
 const zlib = require('zlib'), fs = require('fs'), path = require('path');
 
 function crc32(buf) {
@@ -44,13 +44,13 @@ function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) *
 function cov(d, r, px) { return Math.max(0, Math.min(1, (r - d) / px + 0.5)); }
 
 function colorAt(x, y, px) {
-  let c = [14, 17, 20];                                             // 地（--bg）
-  if (y > 0.44 && y < 0.56) c = [22, 44, 40];                       // 合ってる 帯
-  [0.2, 0.32, 0.68, 0.8].forEach(function (gy) { if (Math.abs(y - gy) < 0.003) c = mix(c, [255, 255, 255], 0.09); });
-  c = mix(c, [240, 164, 55], cov(distLine(x, y), 0.026, px));       // 声の 線（--amber）
+  let c = [228, 255, 60];                                           // 地（黄）
+  if (y > 0.44 && y < 0.56) c = [204, 230, 48];                       // 合ってる 帯
+  [0.2, 0.32, 0.68, 0.8].forEach(function (gy) { if (Math.abs(y - gy) < 0.003) c = mix(c, [12, 12, 12], 0.16); });
+  c = mix(c, [12, 12, 12], cov(distLine(x, y), 0.03, px));          // 声の 線（黒）
   const dd = Math.hypot(x - END[0], y - END[1]);
-  c = mix(c, [14, 17, 20], cov(dd, 0.085, px));                     // 点の まわりを あける
-  c = mix(c, [95, 211, 154], cov(dd, 0.062, px));                   // 点
+  c = mix(c, [228, 255, 60], cov(dd, 0.092, px));                     // 点の まわりを あける
+  c = mix(c, [12, 12, 12], cov(dd, 0.066, px));                   // 点
   return c;
 }
 

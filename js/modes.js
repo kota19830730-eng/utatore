@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const A = window.UTApp, $ = A.$, TR = window.UTTrain, P = window.UTPitch;
-  const C = { line: '#262c32', line2: '#3a424a', ink: '#e8e6df', mute: '#8a9299', dim: '#5d656c', amber: '#f0a437', ok: '#5fd39a' };
-  const MONO = '"DM Mono", ui-monospace, monospace';
+  const C = { line: '#2a2a28', line2: '#4a4a46', ink: '#f4f4f0', mute: '#9a9a94', dim: '#6e6e69', amber: '#8a8a84', ok: '#e4ff3c' };   // amber＝ずれ（灰）・ok＝合っている（黄）
+  const MONO = '"Barlow Condensed", "Arial Narrow", sans-serif';
 
   // canvas を 画面の 大きさに 合わせる（くっきり 描く）
   function Surface(cv) {
@@ -25,7 +25,7 @@
   function out(o) {
     $('outLbl').textContent = o.label;
     $('outHead').innerHTML = o.head;
-    const rt = $('outRate'); rt.textContent = o.rate || ''; rt.className = 'rate' + (o.warn ? ' is-warn' : '');
+    const rt = $('outRate'); rt.textContent = o.rate || ''; rt.hidden = !o.rate;
     const box = $('outRows'); box.innerHTML = '';
     (o.rows || []).forEach(function (r) {
       const div = document.createElement('div'); div.className = 'sres__row';
@@ -48,12 +48,14 @@
 
   /* ---------- はじめの画面：前回のきろく ---------- */
   window.UTHome = function () {
-    const st = A.store();
+    const st = A.sim && /demo/.test(location.hash) ? { songLog: [{ rate: 72 }], log: [{ ok: 4, n: 5 }], steadyLog: [{ wobble: 18 }], rhythmLog: [{ sd: 31 }] } : A.store();
     const s = last(st.songLog), m = last(st.log), sd = last(st.steadyLog), r = last(st.rhythmLog);
-    $('recSong').textContent = s ? s.rate + '%' : '';
-    $('recMatch').textContent = m ? m.ok + ' / ' + m.n : '';
-    $('recSteady').textContent = sd ? '±' + sd.wobble : '';
-    $('recRhythm').textContent = r ? '±' + r.sd + 'ms' : '';
+    function put(id, v, unit) { $(id).textContent = v == null ? '--' : v; const u = $(id + 'U'); if (u) u.textContent = v == null ? '' : unit; }
+    put('recSong', s ? s.rate : null, '% 一致');
+    $('recSongLbl').textContent = s ? '前回' : '記録なし';
+    put('recMatch', m ? m.ok : null, m ? '/' + m.n : '');
+    put('recSteady', sd ? '±' + sd.wobble : null, 'CENT');
+    put('recRhythm', r ? '±' + r.sd : null, 'MS');
   };
   window.UTHome();
 
@@ -74,10 +76,10 @@
   function steadyRound() {
     Object.assign(ST, { phase: 'wait', pts: [], lockBuf: [], silent: 0, center: null, onsetAt: 0, holdAt: 0, at: A.now(), live: null });
     $('steadyRound').textContent = (ST.i + 1) + ' / ' + ROUNDS;
-    $('steadyNum').textContent = '–';
+    $('steadyNum').textContent = '--';
     $('steadyNumBox').classList.remove('is-ok');
     $('steadyFill').style.width = '0';
-    stSay('すきな高さで「あー」とのばす', false);
+    stSay('好きな高さで声を伸ばす', false);
   }
   function stSay(t, ok) { const el = $('steadySay'); if (el.textContent !== t) el.textContent = t; el.classList.toggle('is-ok', !!ok); }
   function steadyFake(t) {
@@ -115,7 +117,7 @@
       if (c != null) stSay(Math.abs(c) <= BAND ? 'そのまま、まっすぐ' : c > 0 ? '上がっている' : '下がっている', Math.abs(c) <= BAND);
       if (ST.silent > 450) {
         if (el - ST.silent >= MIN_MS) steadyDone();
-        else { steadyRound(); stSay('もういちど。長くのばす', false); }
+        else { steadyRound(); stSay('もう一度。長く伸ばす', false); }
       } else if (el >= TARGET_MS) steadyDone();
     }
     steadyDraw();
@@ -125,7 +127,7 @@
     ST.phase = 'done';
     ST.rounds.push({ ms: r.ms, wobble: r.wobble, drift: r.drift, pts: ST.pts });
     $('steadyFill').style.width = '100%';
-    stSay('ゆれ ±' + Math.round(r.wobble) + ' セント', r.wobble <= BAND);
+    stSay('揺れ ±' + Math.round(r.wobble) + ' セント', r.wobble <= BAND);
     if (r.wobble <= BAND) A.chime();
     const st = ST;
     setTimeout(function () {
@@ -147,8 +149,8 @@
     return prev;
   }
   function gridSteady(c, w, h) {
-    c.fillStyle = 'rgba(95,211,154,.09)'; c.fillRect(0, yC(BAND, h), w, yC(-BAND, h) - yC(BAND, h));
-    c.font = '500 10px ' + MONO; c.textBaseline = 'middle'; c.textAlign = 'right';
+    c.fillStyle = 'rgba(228,255,60,.13)'; c.fillRect(0, yC(BAND, h), w, yC(-BAND, h) - yC(BAND, h));
+    c.font = '700 12px ' + MONO; c.textBaseline = 'middle'; c.textAlign = 'right';
     [-100, -50, 0, 50, 100].forEach(function (v) {
       const y = Math.round(yC(v, h)) + 0.5;
       c.strokeStyle = v === 0 ? C.line2 : C.line; c.lineWidth = 1;
@@ -162,14 +164,14 @@
     gridSteady(c, w, h);
     const x0 = 22, x1 = w - 44;
     // 8 秒の めもり
-    c.fillStyle = C.dim; c.font = '500 10px ' + MONO; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.fillStyle = C.dim; c.font = '700 12px ' + MONO; c.textAlign = 'center'; c.textBaseline = 'bottom';
     for (let k = 0; k <= 8; k += 2) { const x = x0 + (x1 - x0) * k / 8; c.fillRect(Math.round(x), h - 6, 1, 6); if (k) c.fillText(k + 's', x, h - 8); }
     if (ST.phase !== 'hold' && ST.phase !== 'done') return;
-    const end = traceSteady(c, ST.pts, x0, x1, h, 3);
+    const end = traceSteady(c, ST.pts, x0, x1, h, 5);
     if (end && ST.phase === 'hold') {
-      c.fillStyle = end.ok ? C.ok : C.amber;
-      if (end.ok) { c.shadowColor = C.ok; c.shadowBlur = 18; }
-      c.beginPath(); c.arc(end.x, end.y, 7, 0, Math.PI * 2); c.fill();
+      c.fillStyle = end.ok ? C.ok : C.ink;
+      
+      c.beginPath(); c.arc(end.x, end.y, 9, 0, Math.PI * 2); c.fill();
       c.shadowBlur = 0;
     }
   }
@@ -177,23 +179,23 @@
     const rs = ST.rounds;
     const wob = rs.reduce(function (a, r) { return a + r.wobble; }, 0) / rs.length;
     const drift = rs.reduce(function (a, r) { return a + r.drift; }, 0) / rs.length;
-    const rate = wob <= 10 ? 'ぴたっと安定' : wob <= BAND ? '安定している' : wob <= 35 ? '少しゆれる' : 'ゆれが大きい';
-    let hint = wob <= 10 ? 'のばす音がとてもまっすぐです。'
+    const rate = wob <= 10 ? '非常に安定' : wob <= BAND ? '安定している' : wob <= 35 ? 'やや揺れる' : '揺れが大きい';
+    let hint = wob <= 10 ? '伸ばす音が非常にまっすぐです。'
       : wob <= BAND ? 'まっすぐに聞こえる声です。息を同じ強さで出し続けると、さらに安定します。'
-      : wob <= 35 ? '少しゆれています。おなかに力を入れて、息を細く長く出してみましょう。'
-      : 'ゆれが大きめです。小さめの声で、らくな高さから試してみましょう。';
-    if (drift <= -25) hint += 'のばすうちに音が下がるくせがあります。さいごまで息を保つことを意識しましょう。';
-    else if (drift >= 25) hint += 'のばすうちに音が上がるくせがあります。力を入れすぎないようにしましょう。';
+      : wob <= 35 ? '少し揺れています。お腹に力を入れて、息を細く長く出してみましょう。'
+      : '揺れが大きめです。小さめの声で、楽な高さから試してみましょう。';
+    if (drift <= -25) hint += '伸ばすうちに音が下がる癖があります。最後まで息を保つことを意識しましょう。';
+    else if (drift >= 25) hint += '伸ばすうちに音が上がる癖があります。力を入れすぎないようにしましょう。';
     pushLog('steadyLog', { at: today(), wobble: Math.round(wob), drift: Math.round(drift) });
     const rounds = rs;
     ST = null;
     out({
-      label: 'まっすぐのばす・けっか',
-      head: '<span>ゆれ</span><b>±' + Math.round(wob) + '</b><small>セント</small>',
+      label: '03 ・ SUSTAIN',
+      head: '<span>揺れ</span><b>±' + Math.round(wob) + '</b><small>CENT</small>',
       rate: rate, warn: wob > BAND,
       rows: rounds.map(function (r, i) {
         return { k: (i + 1) + '回目　' + (r.ms / 1000).toFixed(1) + '秒', v: '±' + Math.round(r.wobble), ok: r.wobble <= BAND,
-          note: r.drift <= -25 ? 'だんだん下がった（' + Math.round(r.drift) + '）' : r.drift >= 25 ? 'だんだん上がった（+' + Math.round(r.drift) + '）' : '' };
+          note: r.drift <= -25 ? '徐々に下がった（' + Math.round(r.drift) + '）' : r.drift >= 25 ? '徐々に上がった（+' + Math.round(r.drift) + '）' : '' };
       }),
       plot: function (s) {
         gridSteady(s.c, s.w, s.h);
@@ -202,7 +204,7 @@
       },
       plotH: 170,
       hint: hint,
-      fine: '100セントで半音1つぶん。±20セント以内なら、まっすぐに聞こえます。ビブラートもゆれとして数えます。',
+      fine: '100セントで半音1つ分。±20セント以内なら、まっすぐに聞こえます。ビブラートも揺れとして数えます。',
       again: async function () { if (await A.startAudio()) steadyStart(); }
     });
   }
@@ -222,7 +224,7 @@
     $('rhythmSeg').classList.remove('is-lock');
     $('btnRhythmGo').hidden = false;
     $('rhythmCount').textContent = '0 / ' + BEATS;
-    rhSay('はやさを選んで「はじめる」', false);
+    rhSay('テンポを選んで開始', false);
     A.show('rhythm');
     requestAnimationFrame(function () { rhS.fit(); rhythmDraw(); });
   }
@@ -235,7 +237,7 @@
     RH.p0 = A.now() + 350;                                     // 画面の 時計（にせの とき・音が ない とき）
     $('rhythmSeg').classList.add('is-lock');
     $('btnRhythmGo').hidden = true;
-    rhSay('聞いて', false);
+    rhSay('聞く', false);
   }
   // k 拍めが 耳に とどく 時こく（画面の 時計・ミリ秒）
   function beatAt(k) {
@@ -264,8 +266,8 @@
       }
       const now = performance.now(), k = Math.floor((now - beatAt(0)) / RH.iv);
       RH.k = k;
-      if (k < COUNT_IN) rhSay(k < 0 ? '聞いて' : '聞いて　' + (COUNT_IN - k), false);
-      else if (!RH.taps.length && k < COUNT_IN + 2) rhSay('タップ！', false);
+      if (k < COUNT_IN) rhSay(k < 0 ? '聞く' : '聞く　' + (COUNT_IN - k), false);
+      else if (!RH.taps.length && k < COUNT_IN + 2) rhSay('タップ', false);
       $('rhythmCount').textContent = Math.max(0, Math.min(BEATS, k - COUNT_IN + 1)) + ' / ' + BEATS;
       if (RH.fake) {   // にせの タップ
         while (RH.simNext < total && now >= beatAt(RH.simNext) + 60) { const j = RH.simNext - COUNT_IN; addTap(j, 34 * Math.sin(j * 2.3) - 12 + (j === 6 ? 90 : 0)); RH.simNext++; }
@@ -278,7 +280,7 @@
     RH.taps.push({ k: j, off: off });
     RH.lastOff = off; RH.flash = performance.now();
     const good = Math.abs(off) <= TR.GOOD_MS;
-    rhSay(good ? 'ぴったり' : off < 0 ? '早い' : 'おそい', good);
+    rhSay(good ? 'ジャスト' : off < 0 ? '早い' : '遅い', good);
   }
   $('rhythmPad').addEventListener('pointerdown', function (e) {
     if (!RH || RH.phase !== 'run' || RH.fake) return;
@@ -294,17 +296,17 @@
   function gaugeX(off, w) { return w / 2 + Math.max(-RANGE_MS, Math.min(RANGE_MS, off)) / RANGE_MS * (w / 2 - 26); }
   function drawGauge(c, w, y, taps, hl) {
     const g0 = gaugeX(-TR.GOOD_MS, w), g1 = gaugeX(TR.GOOD_MS, w);
-    c.fillStyle = 'rgba(95,211,154,.10)'; c.fillRect(g0, y - 22, g1 - g0, 44);
+    c.fillStyle = 'rgba(228,255,60,.13)'; c.fillRect(g0, y - 22, g1 - g0, 44);
     c.strokeStyle = C.line2; c.lineWidth = 1; c.beginPath(); c.moveTo(20, y + 0.5); c.lineTo(w - 20, y + 0.5); c.stroke();
     c.fillStyle = C.mute; c.fillRect(Math.round(w / 2), y - 26, 1, 52);
-    c.font = '500 11px ' + sans(); c.fillStyle = C.dim; c.textBaseline = 'top';
+    c.font = '700 11px ' + sans(); c.fillStyle = C.dim; c.textBaseline = 'top';
     c.textAlign = 'left'; c.fillText('早い', 22, y + 30);
-    c.textAlign = 'right'; c.fillText('おそい', w - 22, y + 30);
+    c.textAlign = 'right'; c.fillText('遅い', w - 22, y + 30);
     taps.forEach(function (t, i) {
       const good = Math.abs(t.off) <= TR.GOOD_MS, isLast = hl && i === taps.length - 1;
       c.globalAlpha = isLast || !hl ? 1 : 0.4;
       c.fillStyle = good ? C.ok : C.amber;
-      if (isLast && good) { c.shadowColor = C.ok; c.shadowBlur = 16; }
+      
       const x = gaugeX(t.off, w);
       c.fillRect(Math.round(x) - (isLast ? 2 : 1), y - (isLast ? 22 : 14), isLast ? 4 : 2, isLast ? 44 : 28);
       c.shadowBlur = 0;
@@ -319,7 +321,7 @@
     const k = run ? RH.k : -1, ly = 30;
     for (let i = 0; i < 4; i++) {
       const on = run && k >= 0 && ((k % 4) + 4) % 4 === i, x = w / 2 + (i - 1.5) * 30;
-      c.fillStyle = on ? C.amber : C.line; c.beginPath(); c.arc(x, ly, on ? 6 : 4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = on ? C.ink : C.line2; c.beginPath(); c.arc(x, ly, on ? 6 : 4, 0, Math.PI * 2); c.fill();
     }
     // たたく まと：拍に 向かって 輪が ちぢむ
     const cy = h * 0.43, R = Math.min(w, h) * 0.2;
@@ -329,14 +331,14 @@
       c.beginPath(); c.arc(w / 2, cy, R + (1 - ph) * R * 1.3, 0, Math.PI * 2); c.stroke();
     }
     const fl = Math.max(0, 1 - (now - RH.flash) / 260), good = RH.lastOff != null && Math.abs(RH.lastOff) <= TR.GOOD_MS;
-    c.lineWidth = 2; c.strokeStyle = fl > 0 ? (good ? C.ok : C.amber) : C.mute;
-    if (fl > 0 && good) { c.shadowColor = C.ok; c.shadowBlur = 26 * fl; }
+    c.lineWidth = 4; c.strokeStyle = fl > 0 ? (good ? C.ok : C.amber) : C.mute;
+    
     c.beginPath(); c.arc(w / 2, cy, R, 0, Math.PI * 2); c.stroke();
     c.shadowBlur = 0;
     if (fl > 0) { c.globalAlpha = fl * 0.22; c.fillStyle = good ? C.ok : C.amber; c.beginPath(); c.arc(w / 2, cy, R, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; }
     c.fillStyle = run && k >= COUNT_IN ? C.ink : C.mute; c.textAlign = 'center'; c.textBaseline = 'middle';
-    if (run && k < COUNT_IN) { c.font = '500 ' + Math.round(R * 0.9) + 'px ' + MONO; c.fillText(k < 0 ? '' : String(COUNT_IN - k), w / 2, cy + 2); }
-    else { c.font = '700 ' + Math.round(R * 0.34) + 'px ' + sans(); c.fillText('タップ', w / 2, cy); }
+    if (run && k < COUNT_IN) { c.font = 'italic 800 ' + Math.round(R * 1.1) + 'px ' + MONO; c.fillText(k < 0 ? '' : String(COUNT_IN - k), w / 2, cy + 2); }
+    else { c.font = '900 ' + Math.round(R * 0.34) + 'px ' + sans(); c.fillText('タップ', w / 2, cy); }
     drawGauge(c, w, h - 74, RH.taps, true);
   }
   function rhythmResult() {
@@ -344,31 +346,31 @@
     RH = null;
     const again = async function () { if (await A.startAudio()) rhythmOpen(); };
     if (q.hit < BEATS / 2) {
-      out({ label: 'リズムに乗る・けっか', head: '<span>タップが少なかったようです</span>', rate: '', rows: [{ k: 'たたけた数', v: q.hit + ' / ' + BEATS }],
-        hint: '音が鳴るたびに、画面のまん中を1回タップします。音が聞こえないときは、音量を上げてください。', again: again });
+      out({ label: '04 ・ RHYTHM', head: '<em>タップが少なかったようです</em>', rate: '', rows: [{ k: 'タップできた数', v: q.hit + ' / ' + BEATS }],
+        hint: '音が鳴るたびに、画面の中央を1回タップします。音が聞こえないときは、音量を上げてください。', again: again });
       return;
     }
     const sd = Math.round(q.sd), mean = Math.round(q.mean);
-    const rate = sd <= 25 ? 'とても正確' : sd <= 45 ? '安定している' : sd <= 70 ? '少しばらつく' : 'ばらつきが大きい';
-    let hint = sd <= 25 ? 'タップの間かくがよくそろっています。'
-      : sd <= 45 ? 'だいたいそろっています。体をゆらして拍を感じると、さらにそろいます。'
-      : sd <= 70 ? '少しばらついています。音を「待って」からたたくのではなく、つぎの音を予想してたたいてみましょう。'
-      : 'ばらつきが大きめです。「ゆっくり」で、足でも拍を取りながらやってみましょう。';
-    if (mean <= -50) hint += '全体に早め（走りぎみ）です。';
-    else if (mean >= 50) hint += '全体におそめ（おくれぎみ）です。';
+    const rate = sd <= 25 ? '非常に正確' : sd <= 45 ? '安定している' : sd <= 70 ? 'ややばらつく' : 'ばらつきが大きい';
+    let hint = sd <= 25 ? 'タップの間隔がよく揃っています。'
+      : sd <= 45 ? 'おおむね揃っています。体を揺らして拍を感じると、さらに揃います。'
+      : sd <= 70 ? '少しばらついています。音を「待って」から叩くのではなく、次の音を予想して叩いてみましょう。'
+      : 'ばらつきが大きめです。テンポ70で、足でも拍を取りながら試してみましょう。';
+    if (mean <= -50) hint += '全体に早め（走り気味）です。';
+    else if (mean >= 50) hint += '全体に遅め（遅れ気味）です。';
     pushLog('rhythmLog', { at: today(), sd: sd, mean: mean, hit: q.hit, bpm: usedBpm });
     out({
-      label: 'リズムに乗る・けっか',
-      head: '<span>ばらつき</span><b>±' + sd + '</b><small>ミリ秒</small>',
+      label: '04 ・ RHYTHM',
+      head: '<span>ばらつき</span><b>±' + sd + '</b><small>MS</small>',
       rate: rate, warn: sd > 45,
       rows: [
-        { k: 'たたけた数', v: q.hit + ' / ' + BEATS },
-        { k: 'ぴったり（±' + TR.GOOD_MS + 'ミリ秒以内）', v: q.good + '回', ok: q.good >= q.hit * 0.75 },
-        { k: '平均のずれ', v: Math.abs(mean) < 5 ? 'ほぼ 0' : Math.abs(mean) + 'ms ' + (mean < 0 ? '早い' : 'おそい') }
+        { k: 'タップできた数', v: q.hit + ' / ' + BEATS },
+        { k: 'ジャスト（±' + TR.GOOD_MS + 'ミリ秒以内）', v: q.good + '回', ok: q.good >= q.hit * 0.75 },
+        { k: '平均のずれ', v: Math.abs(mean) < 5 ? 'ほぼ 0' : Math.abs(mean) + 'ms ' + (mean < 0 ? '早い' : '遅い') }
       ],
       plot: function (s) { drawGauge(s.c, s.w, s.h / 2 - 8, q.offs.map(function (o) { return { off: o }; }), false); },
       hint: hint,
-      fine: '「ばらつき」は正確にはかれます。「平均のずれ」は、端末が音を出すまでのおくれのため、数十ミリ秒くるうことがあります。',
+      fine: '「ばらつき」は正確に測れます。「平均のずれ」は、端末が音を出すまでの遅れのため、数十ミリ秒ずれることがあります。',
       again: again
     });
   }

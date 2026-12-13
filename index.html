@@ -3,192 +3,203 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1114">
+<meta name="theme-color" content="#0c0c0c">
 <title>うたトレ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Noto+Sans+JP:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <main id="app">
 
   <section class="scr" id="scr-home">
-    <header class="hd">
-      <p class="lbl">声の高さが目で見える</p>
-      <h1 class="logo">うたトレ</h1>
-    </header>
-    <nav class="menu">
-      <button class="row" id="btnSong" type="button"><i>01</i><span class="row__t"><b>曲に合わせて歌う</b><small>YouTubeやスピーカーの曲で、そのまま歌う</small></span><span class="row__r"><small>音程</small><em id="recSong"></em></span></button>
-      <button class="row" id="btnStart" type="button"><i>02</i><span class="row__t"><b>音を合わせる</b><small>お手本と同じ高さの声を出す</small></span><span class="row__r"><small>音程のきそ</small><em id="recMatch"></em></span></button>
-      <button class="row" id="btnSteady" type="button"><i>03</i><span class="row__t"><b>まっすぐのばす</b><small>声をゆらさずに、長くのばす</small></span><span class="row__r"><small>安定感</small><em id="recSteady"></em></span></button>
-      <button class="row" id="btnRhythm" type="button"><i>04</i><span class="row__t"><b>リズムに乗る</b><small>音に合わせて画面をタップする</small></span><span class="row__r"><small>リズム感</small><em id="recRhythm"></em></span></button>
+    <header class="lg"><b>UTATORE</b><span>うたトレ</span></header>
+    <button class="hero" id="btnSong" type="button">
+      <p class="step"><span>01 ・ SONG</span><span id="recSongLbl">前回</span></p>
+      <p class="n"><b id="recSong">--</b><small id="recSongU"></small></p>
+      <h2 class="ttl">曲で歌う</h2>
+      <span class="go"><span>YouTubeやスピーカーの曲で始める</span><i>→</i></span>
+    </button>
+    <nav class="ls">
+      <button class="it" id="btnStart" type="button"><span class="it__t"><i>02 ・ PITCH</i><b>音程</b><small>手本と同じ高さの声を出す</small></span><em><span id="recMatch">--</span><small id="recMatchU"></small></em></button>
+      <button class="it" id="btnSteady" type="button"><span class="it__t"><i>03 ・ SUSTAIN</i><b>ロングトーン</b><small>声を揺らさずに長く伸ばす</small></span><em><span id="recSteady">--</span><small id="recSteadyU"></small></em></button>
+      <button class="it" id="btnRhythm" type="button"><span class="it__t"><i>04 ・ RHYTHM</i><b>リズム</b><small>クリック音に合わせてタップする</small></span><em><span id="recRhythm">--</span><small id="recRhythmU"></small></em></button>
     </nav>
     <footer class="foot">
       <p class="err" id="micErr" hidden></p>
-      <p>声も曲もこの端末の中だけで使い、外には送りません。</p>
-      <p class="mono" id="verTxt"></p>
+      <p><span>声は端末の外に送りません</span><span id="verTxt"></span></p>
     </footer>
   </section>
 
-  <section class="scr" id="scr-range" hidden>
-    <div class="bar"><p class="step">じゅんび</p></div>
-    <h2 class="ask">らくな声で<br>「あー」とのばす</h2>
-    <div class="ring" id="ring"><div class="ring__in"><span id="ringTxt">まっています</span></div></div>
-    <p class="hint" id="rangeHint">声の高さに合わせて、お手本の音を決めます。</p>
-    <div class="btns btns--col"><button class="btn btn--ghost" id="btnRangeBack" type="button">もどる</button></div>
+  <section class="scr scr--dark" id="scr-range" hidden>
+    <p class="step"><span>02 ・ PITCH</span><span>準備</span></p>
+    <h2 class="ask">楽な高さで<br>声を伸ばす</h2>
+    <div class="ring" id="ring"><div class="ring__in"><span id="ringTxt">待機中</span></div></div>
+    <p class="hint" id="rangeHint">声の高さに合わせて、手本の音を決めます。</p>
+    <div class="btns btns--col"><button class="btn btn--ghost" id="btnRangeBack" type="button">戻る</button></div>
   </section>
 
-  <section class="scr" id="scr-match" hidden>
-    <div class="bar">
-      <p class="step">音を合わせる</p>
-      <div class="bar__r"><div class="dots" id="dots"></div><p class="mono" id="roundTxt">1 / 5</p></div>
+  <section class="scr scr--dark" id="scr-match" hidden>
+    <div class="tp">
+      <p class="step"><span>02 ・ PITCH</span><span class="dots" id="dots"></span></p>
+      <p class="n n--mid"><b id="roundTxt">1 / 5</b></p>
     </div>
     <div class="lane"><canvas id="lane"></canvas>
       <span class="lane__lbl lane__lbl--hi">高い</span>
-      <span class="lane__lbl lane__lbl--lo">ひくい</span>
+      <span class="lane__lbl lane__lbl--lo">低い</span>
     </div>
-    <p class="say" id="say">聞いて</p>
+    <p class="say" id="say">手本を聞く</p>
     <div class="hold"><div class="hold__fill" id="holdFill"></div></div>
     <div class="btns">
-      <button class="btn" id="btnHear" type="button">お手本を聞く</button>
-      <button class="btn btn--ghost" id="btnSkip" type="button">つぎの音へ</button>
+      <button class="btn" id="btnHear" type="button">手本を聞く</button>
+      <button class="btn btn--ghost" id="btnSkip" type="button">次の音へ</button>
     </div>
   </section>
 
   <section class="scr" id="scr-result" hidden>
-    <div class="bar"><p class="step">音を合わせる・けっか</p></div>
-    <h2 class="ask" id="resHead"></h2>
+    <p class="step"><span>02 ・ PITCH</span><span>結果</span></p>
+    <div class="hero hero--res">
+      <p class="n"><b id="resNum">--</b><small id="resDen">/ 5 一致</small></p>
+    </div>
     <ul class="res" id="resList"></ul>
     <p class="hint" id="resHint"></p>
     <div class="btns btns--col">
-      <button class="btn btn--main" id="btnAgain" type="button">もういちど</button>
-      <button class="btn" id="btnRange" type="button">声の高さをはかり直す</button>
-      <button class="btn btn--ghost" id="btnHome1" type="button">はじめの画面へ</button>
+      <button class="btn btn--main" id="btnAgain" type="button">もう一度</button>
+      <button class="btn" id="btnRange" type="button">声の高さを測り直す</button>
+      <button class="btn btn--ghost" id="btnHome1" type="button">ホームへ</button>
     </div>
   </section>
 
   <section class="scr" id="scr-songsrc" hidden>
-    <div class="bar"><p class="step">曲に合わせて歌う</p></div>
-    <h2 class="ask">曲をどこから流す？</h2>
-    <nav class="menu menu--src">
-      <button class="row" id="btnSrcYt" type="button"><i>A</i><span class="row__t"><b>YouTubeの動画</b><small>リンクをはるだけ。この端末1台で歌える</small></span><span class="row__r"></span></button>
-      <button class="row" id="btnSrcOther" type="button"><i>B</i><span class="row__t"><b>べつの機器</b><small>テレビやスピーカーで流す曲に合わせる</small></span><span class="row__r"></span></button>
+    <p class="step"><span>01 ・ SONG</span><span>音源</span></p>
+    <h2 class="ask">曲をどこから流すか</h2>
+    <nav class="ls ls--top">
+      <button class="it it--big" id="btnSrcYt" type="button"><span class="it__t"><i>A</i><b>YouTubeの動画</b><small>リンクを貼るだけ。この端末1台で歌える</small></span><em>→</em></button>
+      <button class="it it--big" id="btnSrcOther" type="button"><span class="it__t"><i>B</i><b>別の機器</b><small>テレビやスピーカーで流す曲に合わせる</small></span><em>→</em></button>
     </nav>
     <div class="btns btns--col">
-      <button class="btn btn--ghost" id="btnSrcBack" type="button">もどる</button>
+      <button class="btn btn--ghost" id="btnSrcBack" type="button">戻る</button>
     </div>
   </section>
 
   <section class="scr" id="scr-yt" hidden>
-    <div class="bar"><p class="step">YouTubeの動画で歌う</p></div>
-    <h2 class="ask">動画のリンクをはる</h2>
+    <p class="step"><span>01 ・ SONG</span><span>YouTube</span></p>
+    <h2 class="ask">動画のリンクを貼る</h2>
     <div class="field">
       <input id="ytUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/…" aria-label="YouTubeのリンク">
-      <button class="btn" id="btnYtPaste" type="button">はりつけ</button>
+      <button class="btn" id="btnYtPaste" type="button">貼り付け</button>
     </div>
     <p class="err" id="ytErr" hidden></p>
-    <p class="hint">YouTubeで「共有」→「コピー」を選ぶと、リンクをコピーできます。カラオケ動画がおすすめです。イヤホンではなく、スピーカーで流してください。</p>
+    <p class="hint">YouTubeの「共有」→「コピー」でリンクをコピーできます。カラオケ動画がおすすめです。イヤホンは使わず、スピーカーで流してください。</p>
     <div class="picks" id="ytPicksBox" hidden>
-      <p class="step">前に歌った動画</p>
+      <p class="step"><span>履歴</span></p>
       <div id="ytPicks"></div>
     </div>
-    <p class="fine">動画はYouTubeから流れます（広告が入ることがあります）。声はどこにも送りません。</p>
+    <p class="fine">動画はYouTubeから再生されます（広告が入ることがあります）。声はどこにも送りません。</p>
     <div class="btns btns--col">
       <button class="btn btn--main" id="btnYtGo" type="button">この動画で歌う</button>
-      <button class="btn btn--ghost" id="btnYtBack" type="button">もどる</button>
+      <button class="btn btn--ghost" id="btnYtBack" type="button">戻る</button>
     </div>
   </section>
 
   <section class="scr" id="scr-songtip" hidden>
-    <div class="bar"><p class="step">曲に合わせて歌う</p></div>
-    <h2 class="ask">じゅんびは3つ</h2>
+    <p class="step"><span>01 ・ SONG</span><span>別の機器</span></p>
+    <h2 class="ask">準備は3つ</h2>
     <ol class="tips">
-      <li><b>べつの機器で曲を流す</b><span>テレビ・パソコン・スピーカーなど。音はふつうの大きさで</span></li>
-      <li><b>スマホをマイクのように持つ</b><span>口からこぶし1つぶん。声が曲より大きく入るように</span></li>
-      <li><b>曲が始まったら歌う</b><span>さいしょの10秒ほどで、曲のキーを聞き取ります</span></li>
+      <li><b>別の機器で曲を流す</b><span>テレビ・パソコン・スピーカーなど。音量は普通で</span></li>
+      <li><b>スマホをマイクのように持つ</b><span>口から拳1つ分。曲より声が大きく入るように</span></li>
+      <li><b>曲が始まったら歌う</b><span>最初の10秒ほどで曲のキーを判定します</span></li>
     </ol>
     <div class="btns btns--col">
-      <button class="btn btn--main" id="btnSongGo" type="button">はじめる</button>
-      <button class="btn btn--ghost" id="btnSongBack" type="button">もどる</button>
+      <button class="btn btn--main" id="btnSongGo" type="button">開始</button>
+      <button class="btn btn--ghost" id="btnSongBack" type="button">戻る</button>
     </div>
   </section>
 
-  <section class="scr" id="scr-song" hidden>
-    <div class="bar bar--big">
-      <div><p class="step">曲に合わせて歌う</p><p class="state" id="songState">曲を聞いています</p></div>
-      <p class="num" id="songNum"><b id="songPct">–</b><span>%</span></p>
+  <section class="scr scr--dark" id="scr-song" hidden>
+    <div class="tp">
+      <p class="step"><span>01 ・ SONG</span><span id="songState">キーを判定中</span></p>
+      <p class="n" id="songNum"><b id="songPct">--</b><small>% 一致</small></p>
     </div>
     <div class="yt" id="ytBox" hidden></div>
     <div class="lane" id="songLaneBox"><canvas id="songLane"></canvas></div>
-    <p class="say" id="songSay">曲を流して、歌ってみよう</p>
+    <p class="say" id="songSay">曲を流して歌う</p>
     <div class="btns">
-      <button class="btn" id="btnSongEnd" type="button">おわる</button>
+      <button class="btn" id="btnSongEnd" type="button">終了</button>
     </div>
   </section>
 
   <section class="scr" id="scr-songres" hidden>
-    <div class="bar"><p class="step">曲に合わせて歌う・けっか</p></div>
-    <h2 class="ask" id="sresHead"></h2>
-    <div class="sres">
-      <div class="sres__row"><span>ちょうど合っていた</span><b class="is-ok" id="sresOk"></b></div>
-      <div class="sres__row"><span>少し高かった</span><b id="sresSharp"></b></div>
-      <div class="sres__row"><span>少しひくかった</span><b id="sresFlat"></b></div>
-      <div class="sres__row"><span>曲のキーにない音</span><b id="sresOut"></b></div>
+    <p class="step"><span>01 ・ SONG</span><span>結果</span></p>
+    <div class="hero hero--res">
+      <p class="n"><b id="sresNum">--</b><small>% 一致</small></p>
+      <h2 class="ttl" id="sresHead"></h2>
     </div>
-    <div class="chart" id="sresChart" aria-label="時間ごとの合っていたわりあい"></div>
+    <div class="sres">
+      <div class="sres__row"><span>合っていた</span><b id="sresOk"></b></div>
+      <div class="sres__row"><span>少し高かった</span><b id="sresSharp"></b></div>
+      <div class="sres__row"><span>少し低かった</span><b id="sresFlat"></b></div>
+      <div class="sres__row"><span>キーにない音</span><b id="sresOut"></b></div>
+    </div>
+    <div class="chart" id="sresChart" aria-label="時間ごとの一致率"></div>
     <p class="hint" id="sresHint"></p>
-    <p class="fine">正解の楽譜は使わず、曲のキー（音階）に合った高さで歌えているかを見ています。メロディそのものが合っているかは、はかれません。</p>
+    <p class="fine">楽譜は使わず、曲のキー（音階）に合った高さで歌えているかを見ています。メロディそのものが合っているかは測れません。</p>
     <div class="btns btns--col">
-      <button class="btn btn--main" id="btnSongAgain" type="button">もういちど歌う</button>
-      <button class="btn btn--ghost" id="btnHome2" type="button">はじめの画面へ</button>
+      <button class="btn btn--main" id="btnSongAgain" type="button">もう一度歌う</button>
+      <button class="btn btn--ghost" id="btnHome2" type="button">ホームへ</button>
     </div>
   </section>
 
-  <section class="scr" id="scr-steady" hidden>
-    <div class="bar bar--big">
-      <div><p class="step">まっすぐのばす</p><p class="state mono" id="steadyRound">1 / 3</p></div>
-      <p class="num" id="steadyNumBox"><span>ゆれ ±</span><b id="steadyNum">–</b></p>
+  <section class="scr scr--dark" id="scr-steady" hidden>
+    <div class="tp">
+      <p class="step"><span>03 ・ SUSTAIN</span><span id="steadyRound">1 / 3</span></p>
+      <p class="n" id="steadyNumBox"><b>±<span id="steadyNum">--</span></b><small>CENT 揺れ</small></p>
     </div>
     <div class="lane"><canvas id="steadyLane"></canvas></div>
-    <p class="say" id="steadySay">すきな高さで「あー」とのばす</p>
+    <p class="say" id="steadySay">好きな高さで声を伸ばす</p>
     <div class="hold"><div class="hold__fill" id="steadyFill"></div></div>
     <div class="btns">
-      <button class="btn btn--ghost" id="btnSteadyEnd" type="button">やめる</button>
+      <button class="btn btn--ghost" id="btnSteadyEnd" type="button">中止</button>
     </div>
   </section>
 
-  <section class="scr" id="scr-rhythm" hidden>
-    <div class="bar bar--big">
-      <div><p class="step">リズムに乗る</p><p class="state mono" id="rhythmCount">0 / 16</p></div>
-      <div class="seg" id="rhythmSeg" role="group" aria-label="はやさ">
-        <button type="button" data-bpm="70">ゆっくり</button>
-        <button type="button" data-bpm="95" class="is-on">ふつう</button>
-        <button type="button" data-bpm="120">はやい</button>
+  <section class="scr scr--dark" id="scr-rhythm" hidden>
+    <div class="tp">
+      <p class="step"><span>04 ・ RHYTHM</span><span>TEMPO</span></p>
+      <div class="tp__row">
+        <p class="n n--mid"><b id="rhythmCount">0 / 16</b></p>
+        <div class="seg" id="rhythmSeg" role="group" aria-label="テンポ">
+          <button type="button" data-bpm="70">70</button>
+          <button type="button" data-bpm="95" class="is-on">95</button>
+          <button type="button" data-bpm="120">120</button>
+        </div>
       </div>
     </div>
     <div class="lane lane--pad" id="rhythmPad"><canvas id="rhythmLane"></canvas></div>
-    <p class="say" id="rhythmSay">音に合わせて、画面をタップ</p>
+    <p class="say" id="rhythmSay">クリック音に合わせてタップ</p>
     <div class="btns">
-      <button class="btn btn--main" id="btnRhythmGo" type="button">はじめる</button>
-      <button class="btn btn--ghost" id="btnRhythmEnd" type="button">やめる</button>
+      <button class="btn btn--main" id="btnRhythmGo" type="button">開始</button>
+      <button class="btn btn--ghost" id="btnRhythmEnd" type="button">中止</button>
     </div>
   </section>
 
   <section class="scr" id="scr-out" hidden>
-    <div class="bar"><p class="step" id="outLbl"></p></div>
-    <h2 class="ask ask--num" id="outHead"></h2>
-    <p class="rate" id="outRate"></p>
+    <p class="step"><span id="outLbl"></span><span>結果</span></p>
+    <div class="hero hero--res">
+      <div class="outhead" id="outHead"></div>
+      <h2 class="ttl" id="outRate"></h2>
+    </div>
     <div class="sres" id="outRows"></div>
     <div class="plot" id="outPlotBox"><canvas id="outPlot"></canvas></div>
     <p class="hint" id="outHint"></p>
     <p class="fine" id="outFine"></p>
     <div class="btns btns--col">
-      <button class="btn btn--main" id="btnOutAgain" type="button">もういちど</button>
-      <button class="btn btn--ghost" id="btnOutHome" type="button">はじめの画面へ</button>
+      <button class="btn btn--main" id="btnOutAgain" type="button">もう一度</button>
+      <button class="btn btn--ghost" id="btnOutHome" type="button">ホームへ</button>
     </div>
   </section>
 

@@ -500,6 +500,15 @@
         const lag = alignLag(frames, old.notes);
         g = ME.fromF0(frames.map(function (f) { return { t: f.t + lag, m: f.m }; }));
         g.lag = lag; g.rt = ai.sec ? ai.ms / 1000 / ai.sec : 0;
+        // v0.12：AI のすきまを、同時に聞いていた前の方式のバーでうめる（部屋のまねで ひろえた 49→60%・正しさ 88→87%）
+        if (g.notes.length >= 8) {
+          const n0 = g.notes.length;
+          g.notes = ME.fill(g.notes, old.notes);
+          g.filled = g.notes.length - n0;
+          let sum = 0; g.notes.forEach(function (x) { sum += x.t1 - x.t0; });
+          g.cov = Math.min(1, sum / g.dur);
+        }
+        g.inDb = ai.rms ? Math.round(20 * Math.log10(ai.rms)) : -99;
       }
       // 調べるとき用（コンソールで UTAiLast）
       window.UTAiLast = { failed: ai.failed, err: ai.err ? String(ai.err.message || ai.err) : '', frames: frames ? frames.length : 0, voiced: frames ? frames.filter(function (f) { return f.m != null; }).length : 0, bars: g ? g.notes.length : 0, lag: g ? g.lag : 0, rt: g ? g.rt : 0, oldBars: old.notes.length, inDb: ai.rms ? Math.round(20 * Math.log10(ai.rms)) : -99 };
@@ -536,7 +545,8 @@
       head: good ? '<span>ガイドバー</span><b>' + g.notes.length + '</b><small>本を記録</small>' : '<em>メロディをあまり拾えませんでした</em>',
       rate: good ? 'ガイド完成' : '',
       rows: (good ? [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: 'バーのある時間', v: Math.round(g.cov * 100) + '%' }] : [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: '拾えたバー', v: g.notes.length + '本' }])
-        .concat([{ k: '聞き取り', v: g.ai ? 'AI' : g.aiFail === 'err' ? 'かんたん（AIは失敗）' : g.aiFail ? 'かんたん（AIでは拾えず）' : 'かんたん' }]),
+        .concat([{ k: '聞き取り', v: g.ai ? (g.filled ? 'AI＋かんたん' + g.filled + '本' : 'AI') : g.aiFail === 'err' ? 'かんたん（AIは失敗）' : g.aiFail ? 'かんたん（AIでは拾えず）' : 'かんたん' }])
+        .concat(g.ai && g.inDb > -99 ? [{ k: 'マイクの音', v: (g.inDb < -45 ? '小さい ' : 'ふつう ') + g.inDb + 'dB' }] : []),
       plot: g.notes.length ? function (s) {
         const c = s.c, w = s.w, h = s.h, pad = 14, rows = Math.max(8, hi - lo + 1), rh = (h - pad * 2) / rows, end = Math.max(g.dur, g.notes[g.notes.length - 1].t1);
         c.fillStyle = Yc;
@@ -546,7 +556,7 @@
       hint: good ? 'この曲のガイドバーを保存しました。次からは、流れてくるバーに合わせて歌えます。同じ動画を選ぶと自動で出ます。'
         : g.dur < 20 ? '聞いた時間が短すぎました。曲を最後まで（少なくとも20秒）聞かせてください。'
         : '歌手の声が入った動画か、「ガイドメロディあり」のカラオケ動画で試してください。伴奏だけの動画にはメロディが入っていません。音量を少し上げると拾いやすくなります。',
-      fine: g.ai ? 'バーは、AI（RMVPE）がこの端末の中で歌声を聞き取って作ったものです。かんたんな聞き取りより正確ですが、間違う所もあります。端末の中だけに保存します。'
+      fine: g.ai ? 'バーは、AI（RMVPE）がこの端末の中で歌声を聞き取って作ったものです。かんたんな聞き取りより正確ですが、間違う所もあります。' + (g.filled ? 'AIが拾えなかったすきまは、かんたんな聞き取りで補っています。' : '') + (g.inDb < -45 ? 'マイクに入った音が小さめです。端末の音量を上げると拾いやすくなります。' : '') + '端末の中だけに保存します。'
         : 'バーは、アプリがマイクで聞き取って作ったものです。伴奏の音を拾って、ところどころ間違うことがあります。端末の中だけに保存します。' + (g.aiFail === 'err' ? 'AIの聞き取りが途中で止まったので、かんたんな聞き取りで作りました。' : g.aiFail ? 'AIでは歌声をあまり拾えなかったので、かんたんな聞き取りで作りました。' : ''),
       againLabel: good ? 'このガイドで歌う' : 'もう一度聞かせる',
       again: function () { go({ id: v.id, t: 0, title: v.title || '' }, !good); }
@@ -608,7 +618,7 @@
       if (/arm/.test(location.hash)) setTimeout(function () { const d = document.querySelector('.pdel'); if (d) d.click(); }, 2000);   // &arm＝「もう一度」の見た目
     }
     else if (MODE === 'learn') start(fakeSrc, true);
-    else if (MODE === 'learnres') { src = fakeSrc; setTimeout(function () { learnDone({ notes: fakeGuide(200), tune: 0, cov: 0.62, dur: 214 }); }, 300); }
+    else if (MODE === 'learnres') { src = fakeSrc; setTimeout(function () { learnDone(/aifill/.test(location.hash) ? { notes: fakeGuide(200), tune: 0, cov: 0.71, dur: 214, ai: true, filled: 12, inDb: -48 } : { notes: fakeGuide(200), tune: 0, cov: 0.62, dur: 214 }); }, 300); }   // &aifill＝AI＋うめた結果の見た目
     else { start(MODE === 'yt' || MODE === 'guide' || MODE === 'guideres' ? fakeSrc : null); if (MODE === 'res' || MODE === 'guideres') setTimeout(finish, 34000); }
   } else {
     // YouTube アプリの「共有」からうたトレを選んだとき（ホーム画面に入れてあるときだけ出る）

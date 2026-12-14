@@ -36,6 +36,15 @@ function room(x) {   // 16 kHz で：まばらな反射 400 本（0.5 秒で -60
   for (let i = 0; i < y.length; i++) y[i] += (rnd() - 0.5) * nz;
   return y;
 }
+const FUSE = !!process.env.FUSE;
+function roomAt(x, sr) {   // room と同じ考えを元の速さで
+  const taps = []; for (let k = 0; k < 400; k++) { const d = 80 + rnd() * 8000; taps.push([Math.floor(d * sr / 16000), (rnd() - 0.5) * 2 * Math.pow(10, -3 * d / 8000) * 0.12]); }
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) { let s = x[i]; for (let k = 0; k < taps.length; k++) { const j = i - taps[k][0]; if (j >= 0) s += x[j] * taps[k][1] * ROOM * 2; } y[i] = s; }
+  let e = 0; for (let i = 0; i < y.length; i++) e += y[i] * y[i]; const nz = Math.sqrt(e / y.length) * Math.pow(10, -SNR / 20) * Math.sqrt(12);
+  for (let i = 0; i < y.length; i++) y[i] += (rnd() - 0.5) * nz;
+  return y;
+}
 // 16 kHz へ（窓つき sinc・低域通過 7.2 kHz）
 function resample(x, sr) {
   const ratio = sr / 16000, n = Math.floor(x.length / ratio), out = new Float32Array(n), fc = 7200 / sr, H = 24;
@@ -59,9 +68,22 @@ function decode(sal, T) {
     let s = 0, w = 0;
     for (let k = Math.max(0, bi - 4); k <= Math.min(359, bi + 4); k++) { s += sal[o + k] * CENTS[k]; w += sal[o + k]; }
     const hz = 10 * Math.pow(2, (s / w) / 1200);
-    out.push({ t: t * 0.01 + (FC ? 0.005 : 0), m: bv >= THR ? 69 + 12 * Math.log2(hz / 440) : null, c: bv });
+    out.push({ t: t * 0.01 + (FC ? 0.005 : 0), m: bv >= THR ? 69 + 12 * Math.log2(hz / 440) : null, c: bv, raw: 69 + 12 * Math.log2(hz / 440) });
   }
+  if (HYS) hysteresis(out, HYS);
   return out;
+}
+// HYS=0.1：THR をこえた所から、強さが HYS 以上で 高さがつながっている（1 半音以内）あいだは 歌っているとみなす
+const HYS = +(process.env.HYS || 0);
+function hysteresis(f, lo) {
+  const n = f.length;
+  for (let dir = 0; dir < 2; dir++) {
+    for (let k = 0; k < n; k++) {
+      const i = dir ? n - 1 - k : k, j = dir ? i + 1 : i - 1;
+      if (f[i].m != null || j < 0 || j >= n || f[j].m == null) continue;
+      if (f[i].c >= lo && Math.abs(f[i].raw - f[j].m) <= 1) f[i].m = f[i].raw;
+    }
+  }
 }
 // 高さの列 → バー（melody.js の build と同じ考え：中央値でならす → 半音のバー → simplify）
 function bars(f0) {
@@ -97,16 +119,29 @@ function bars(f0) {
   for (const f of files) {
     const w = readWav(path.join(dir, f)), ref = readRef(path.join(dir, f.replace('.wav', 'REF.txt')));
     if (PHONE) phone(w.x, w.sr);
-    if (ROOMSIM) speaker(w.x, w.sr);
-    let x = resample(w.x, w.sr);
-    if (ROOMSIM) x = room(x);
-    if (process.env.GAIN) for (let i = 0; i < x.length; i++) x[i] *= +process.env.GAIN;   // 小さく録れたときのまね
+    let x;
+    if (FUSE) {
+      // FUSE=1：部屋のまねを元の速さでかけて、前の方式（アプリで同時に動く）でも聞き、AI のすきまを うめる
+      if (ROOMSIM) { speaker(w.x, w.sr); w.x = roomAt(w.x, w.sr); }
+      if (process.env.GAIN) for (let i = 0; i < w.x.length; i++) w.x[i] *= +process.env.GAIN;
+      const hop = Math.round(w.sr * 0.04), L = new M.Learner(w.sr);
+      for (let end = 8192; end <= w.x.length; end += hop) L.push(w.x.subarray(end - 8192, end), end / w.sr);
+      w.old = L.build().notes;
+      x = resample(w.x, w.sr);
+    } else {
+      if (ROOMSIM) speaker(w.x, w.sr);
+      x = resample(w.x, w.sr);
+      if (ROOMSIM) x = room(x);
+    }
+    if (process.env.GAIN && !FUSE) for (let i = 0; i < x.length; i++) x[i] *= +process.env.GAIN;   // 小さく録れたときのまね
     if (process.env.NORM) { let e = 0; for (let i = 0; i < x.length; i++) e += x[i] * x[i]; const g = +process.env.NORM / Math.sqrt(e / x.length || 1e-12); for (let i = 0; i < x.length; i++) x[i] *= g; }
     const c0 = Date.now();
     const r = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, x.length]) });
     const cpu = (Date.now() - c0) / 1000;
     const out = r[sess.outputNames[0]], T = out.dims[1];
-    const f0 = decode(out.data, T), notes = bars(f0);
+    const f0 = decode(out.data, T);
+    let notes = process.env.APP ? M.fromF0(f0.map(function (q) { return { t: q.t, m: q.m }; })).notes : bars(f0);   // APP=1＝アプリと同じ作り方
+    if (FUSE && process.env.FUSE !== 'none') notes = M.fill(notes, w.old, +(process.env.MINF || 0.3));
     // 1コマごと（正解がある所）
     let fr = 0, frOk = 0, frOkO = 0;
     ref.forEach(function (rr) { if (rr.m == null) return; const k = Math.round(rr.t / 0.01); if (!f0[k]) return; fr++; const m = f0[k].m; if (m != null && Math.abs(M.diff(m, rr.m)) <= 0.5) frOk++; if (m != null && Math.abs(m - rr.m) <= 0.5) frOkO++; });

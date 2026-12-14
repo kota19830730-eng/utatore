@@ -318,6 +318,38 @@
     return out;
   }
 
-  const api = { P: P, VER: 4, simplify: simplify, fromF0: fromF0, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
+  // AI のバーの すきまを、前の方式（倍音を足す方式）のバーで うめる（v0.12）
+  // AI がない所で MINF 秒以上つづく前の方式のバーだけ。オクターブは となりの AI のバーに近い方へ。
+  function fill(ai, old, minF) {
+    const MINF = minF || 0.3, M0 = 0.05, out = ai.map(function (x) { return { t0: x.t0, t1: x.t1, m: x.m }; });
+    old.forEach(function (o) {
+      // AI のバーと重ならない部分に切る
+      let segs = [[o.t0, o.t1]];
+      ai.forEach(function (a) {
+        const next = [];
+        segs.forEach(function (s) {
+          if (a.t1 + M0 <= s[0] || a.t0 - M0 >= s[1]) { next.push(s); return; }
+          if (a.t0 - M0 > s[0]) next.push([s[0], a.t0 - M0]);
+          if (a.t1 + M0 < s[1]) next.push([a.t1 + M0, s[1]]);
+        });
+        segs = next;
+      });
+      segs.forEach(function (s) {
+        if (s[1] - s[0] < MINF) return;
+        // となりの AI のバー（3 秒以内）
+        let near = null, nd = 3;
+        ai.forEach(function (a) { const d = Math.max(0, a.t0 - s[1], s[0] - a.t1); if (d < nd) { nd = d; near = a; } });
+        if (!near) return;                                     // AI が まわりで何も聞いていない所（前奏など）は うめない
+        let m = o.m;
+        m += 12 * Math.round((near.m - m) / 12);
+        if (Math.abs(m - near.m) > 9) return;
+        out.push({ t0: s[0], t1: s[1], m: m, f: 1 });
+      });
+    });
+    out.sort(function (a, b) { return a.t0 - b.t0; });
+    return out;
+  }
+
+  const api = { P: P, VER: 4, simplify: simplify, fromF0: fromF0, fill: fill, Learner: Learner, pack: pack, unpack: unpack, diff: diff, at: at };
   if (node) module.exports = api; else root.UTMelody = api;
 })(typeof self !== 'undefined' ? self : this);

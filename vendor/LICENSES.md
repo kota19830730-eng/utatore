@@ -30,3 +30,12 @@ MIT License の本文（RMVPE の重み）：
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+
+## QR Code Generator for JavaScript（qrcode-generator 2.0.4）
+
+- 置き場所：`vendor/qr/qrcode.js`（npm の `qrcode-generator` 2.0.4 の `dist/qrcode.js` をそのまま）
+- 使い道：ガイドバーをスマホへ送る画面の QR コード（`js/share.js` の UTQr）。通信はしない。
+- Copyright (c) 2009 Kazuhiko Arase ・ MIT License（http://www.opensource.org/licenses/mit-license.php）・ https://github.com/kazuhikoarase/qrcode-generator
+- 「QR コード」は株式会社デンソーウェーブの登録商標です。
+- MIT License の本文は、上の RMVPE の重みの所と同じ。

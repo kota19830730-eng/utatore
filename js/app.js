@@ -7,7 +7,7 @@
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.13';
+  const VERSION = '0.14';
   const ROUNDS = 5;
   const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
   const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた

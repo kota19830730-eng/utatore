@@ -95,4 +95,26 @@
 
   const api = { encode: encode, decode: decode };
   if (node) module.exports = api; else root.UTShare = api;
+
+  /* QR コード（v0.14）：vendor/qr/qrcode.js（qrcode-generator・MIT）で作って canvas にかく。
+     box の中身を入れかえる。入りきらない長さ・部品がない ときは false（リンクだけで送る） */
+  if (!node) root.UTQr = {
+    draw: function (box, text) {
+      try {
+        if (typeof root.qrcode !== 'function') return false;
+        const q = root.qrcode(0, 'L');           // 0＝入る中でいちばん小さい大きさを自動でえらぶ
+        q.addData(text, 'Byte'); q.make();
+        const n = q.getModuleCount(), Q = 4, S = 4, cv = document.createElement('canvas');   // まわりに 4 マスの白・1 マス 4 点
+        cv.width = cv.height = (n + Q * 2) * S;
+        const c = cv.getContext('2d');
+        c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+        c.fillStyle = '#000';
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) c.fillRect((x + Q) * S, (y + Q) * S, S, S);
+        cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'ガイドバーのQRコード');
+        box.innerHTML = ''; box.appendChild(cv);
+        box.dataset.n = n;
+        return true;
+      } catch (e) { return false; }
+    }
+  };
 })(typeof self !== 'undefined' ? self : this);

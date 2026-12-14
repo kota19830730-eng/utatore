@@ -1,12 +1,12 @@
 /* Service Worker（うたトレ）：オフラインでも ひらける ように ファイルを ためて おく
    ファイルを 変えたら CACHE_NAME を 上げる。ファイルを ふやしたら FILES にも。
    install は cache: 'reload'（GitHub Pages の 10分 キャッシュで 古い ファイルが 入るのを ふせぐ） */
-const CACHE_NAME = 'utatore-v13';
+const CACHE_NAME = 'utatore-v14';
 const AI_CACHE = 'utatore-ai-v1';   // AI のモデルと部品（js/ai.js が入れる・186MB）。版が上がっても消さない
 const FONT_CACHE = 'utatore-fonts-v1';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/pitch.js', './js/song.js', './js/melody.js', './js/train.js', './js/ytlink.js', './js/share.js', './js/ai.js', './js/ai-worker.js', './js/app.js', './js/songui.js', './js/modes.js',
+  './js/pitch.js', './js/song.js', './js/melody.js', './js/train.js', './js/ytlink.js', './js/share.js', './vendor/qr/qrcode.js', './js/ai.js', './js/ai-worker.js', './js/app.js', './js/songui.js', './js/modes.js',
   './assets/icon-192.png', './assets/icon-512.png'
 ];
 

@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .send__name { margin-top: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; border-top: 2px solid var(--fg); border-bottom: 2px solid var(--fg); padding: 10px 0; }
 .send__name b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .send__name span { flex: none; font-size: 13px; font-weight: 700; }
-.send__qr { margin: 16px auto 0; width: min(100%, 360px); background: #fff; padding: 14px; }
+.send__qr { margin: 16px auto 0; width: min(100%, 460px); background: #fff; padding: 0; flex: none; }
 .send__qr canvas, .send__qr svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .picks { margin-top: 18px; min-height: 0; overflow-y: auto; }
 /* AI を入れる欄（YouTube の画面）：黒い線の箱。字は左・ボタンは下 */

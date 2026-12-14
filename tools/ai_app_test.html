@@ -19,6 +19,7 @@
   const ME = window.UTMelody, AI = window.UTAi;
   const q = new URLSearchParams(location.hash.slice(1));
   const WAV = q.get('wav'), FILES = (q.get('files') || 'pop1,pop2,pop3,pop4,daisy1').split(',');
+  const GAIN = +(q.get('gain') || 1);
   function log(s) { document.getElementById('log').textContent += '\n' + s; console.log('[AITEST] ' + s); }
   if (!q.has('auto') || !WAV) return;
   function readWav(ab) {
@@ -50,6 +51,7 @@
       let ps = 0;
       for (let i = 0; i + B <= w.x.length; i += B) {
         const blk = w.x.slice(i, i + B);
+        if (GAIN !== 1) for (let k = 0; k < blk.length; k++) blk[k] *= GAIN;   // &gain=0.03＝スマホのマイクに小さく入ったまね
         const tEnd = (i + B) / w.sr;
         if (tEnd > JUMP_AT && tEnd <= JUMP_AT + JUMP) continue;      // とばした所の音は来ない
         s.push(blk, w.sr, tEnd);

@@ -1,7 +1,7 @@
 /* Service Worker（うたトレ）：オフラインでも ひらける ように ファイルを ためて おく
    ファイルを 変えたら CACHE_NAME を 上げる。ファイルを ふやしたら FILES にも。
    install は cache: 'reload'（GitHub Pages の 10分 キャッシュで 古い ファイルが 入るのを ふせぐ） */
-const CACHE_NAME = 'utatore-v9';
+const CACHE_NAME = 'utatore-v10';
 const AI_CACHE = 'utatore-ai-v1';   // AI のモデルと部品（js/ai.js が入れる・186MB）。版が上がっても消さない
 const FONT_CACHE = 'utatore-fonts-v1';
 const FILES = [

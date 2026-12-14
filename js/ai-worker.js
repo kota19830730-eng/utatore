@@ -60,9 +60,24 @@ function resample(x, sr) {
   return out;
 }
 
+// 音量をそろえる（v0.10）：このモデルは小さい音だと「歌っていない」と答えやすい。
+// マイクは自動音量を切っているので、スマホのスピーカーの音は小さく入る（1/30 で拾える量が 30%→49%・docs/v0.10 メモ）。
+const TARGET = 0.1, GMAX = 300;
+function level(x) {
+  let e = 0;
+  for (let i = 0; i < x.length; i++) e += x[i] * x[i];
+  const rms = Math.sqrt(e / (x.length || 1));
+  if (rms < 1e-6) return { rms: rms, g: 1 };   // 無音はそのまま
+  const g = Math.min(GMAX, TARGET / rms);
+  for (let i = 0; i < x.length; i++) x[i] *= g;
+  return { rms: rms, g: g };
+}
+
 async function run(m) {
   const c0 = performance.now();
-  const x = resample(m.data, m.sr);
+  let x = resample(m.data, m.sr);
+  if (x === m.data) x = new Float32Array(x);
+  const lv = level(x);
   const r = await sess.run({ audio: new ort.Tensor('float32', x, [1, x.length]) });
   const sal = r.salience.data, T = r.salience.dims[1];
   const f0 = new Float32Array(T);
@@ -74,7 +89,7 @@ async function run(m) {
     for (let k = Math.max(0, bi - 4); k <= Math.min(359, bi + 4); k++) { s += sal[o + k] * CENTS[k]; w += sal[o + k]; }
     f0[t] = 69 + 12 * Math.log2(10 * Math.pow(2, s / w / 1200) / 440);
   }
-  post({ type: 'out', id: m.id, t0: m.t0, f0: f0, ms: performance.now() - c0 }, [f0.buffer]);
+  post({ type: 'out', id: m.id, t0: m.t0, f0: f0, ms: performance.now() - c0, rms: lv.rms }, [f0.buffer]);
 }
 
 self.onmessage = function (e) {

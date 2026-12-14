@@ -125,6 +125,7 @@
     this.pending = 0;        // まだ計算していない秒
     this.failed = false;
     this.ms = 0; this.sec = 0;  // 計算にかかった時間と、計算した音の長さ
+    this.rms = 0;
     getWorker().catch((e) => { this.failed = true; this.err = e; });
   }
   // マイクの音のかたまり（sr）と、そのかたまりの おわりの動画の秒
@@ -160,6 +161,7 @@
       if (self.failed || dlen < 0.5) return;
       return runJob(sr, data, w0).then(function (m) {
         self.ms += m.ms; self.sec += dlen;
+        if (m.rms > self.rms) self.rms = m.rms;        // 入ってきた音のいちばん大きいところ（調べるとき用）
         for (let i = 0; i < m.f0.length; i++) {
           const tw = w0 + i * 0.01;                    // 窓の中の秒（1 コマめ＝窓のはじめ）
           if (tw < a || tw >= b) continue;

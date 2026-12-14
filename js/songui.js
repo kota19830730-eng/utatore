@@ -474,7 +474,7 @@
         g.lag = lag; g.rt = ai.sec ? ai.ms / 1000 / ai.sec : 0;
       }
       // 調べるとき用（コンソールで UTAiLast）
-      window.UTAiLast = { failed: ai.failed, err: ai.err ? String(ai.err.message || ai.err) : '', frames: frames ? frames.length : 0, voiced: frames ? frames.filter(function (f) { return f.m != null; }).length : 0, bars: g ? g.notes.length : 0, lag: g ? g.lag : 0, rt: g ? g.rt : 0, oldBars: old.notes.length };
+      window.UTAiLast = { failed: ai.failed, err: ai.err ? String(ai.err.message || ai.err) : '', frames: frames ? frames.length : 0, voiced: frames ? frames.filter(function (f) { return f.m != null; }).length : 0, bars: g ? g.notes.length : 0, lag: g ? g.lag : 0, rt: g ? g.rt : 0, oldBars: old.notes.length, inDb: ai.rms ? Math.round(20 * Math.log10(ai.rms)) : -99 };
       const use = g && g.notes.length >= 8 ? g : old;
       if (!use.ai) use.aiFail = ai.failed ? 'err' : 'few';
       src = vid;

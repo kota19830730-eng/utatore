@@ -11,13 +11,31 @@ const CENTS = []; for (let k = 0; k < 360; k++) CENTS.push(FC ? 1200 * Math.log2
 const MED = +(process.env.MED || 5), NOSIMP = !!process.env.NOSIMP;
 const dir = process.argv[2], modelPath = process.argv[3];
 const args = process.argv.slice(4);
-const PHONE = args.indexOf('-phone') >= 0, V = args.indexOf('-v') >= 0;
+const PHONE = args.indexOf('-phone') >= 0, ROOMSIM = args.indexOf('-room') >= 0, V = args.indexOf('-v') >= 0;
 const THR = +((args.filter(function (a) { return /^thr=/.test(a); })[0] || 'thr=0.03').slice(4));
 
 function readWav(f) { const b = fs.readFileSync(f); let p = 12, sr = 44100, data = null; while (p + 8 <= b.length) { const id = b.toString('ascii', p, p + 4), len = b.readUInt32LE(p + 4); if (id === 'fmt ') sr = b.readUInt32LE(p + 12); if (id === 'data') { data = b.subarray(p + 8, Math.min(b.length, p + 8 + len)); break; } p += 8 + len + (len & 1); } const n = Math.floor(data.length / 2), out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = data.readInt16LE(i * 2) / 32768; return { sr: sr, x: out }; }
 function readRef(f) { return fs.readFileSync(f, 'utf8').split(/\r?\n/).map(function (l) { const a = l.trim().split(/\s+/); return a.length >= 2 ? { t: +a[0], m: +a[1] > 0 ? 69 + 12 * Math.log2(+a[1] / 440) : null } : null; }).filter(Boolean); }
 let seed = 3; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
 function phone(x, sr) { const a = 1 / (1 + 2 * Math.PI * 350 / sr); for (let pass = 0; pass < 2; pass++) { let py = 0, px = 0; for (let i = 0; i < x.length; i++) { const y = a * (py + x[i] - px); px = x[i]; py = y; x[i] = y; } } for (let i = 0; i < x.length; i++) x[i] += (rnd() - 0.5) * 0.01; }
+// -room＝スマホのスピーカーから鳴らして同じスマホのマイクで聞く、のきびしいまね
+//   スピーカー（500Hz より下はほぼ出ない・大きくすると音がつぶれる）→ 部屋のひびき → マイクの雑音
+function hp2(x, sr, fc) { const w = Math.tan(Math.PI * fc / sr), q = Math.SQRT1_2, n = 1 / (1 + w / q + w * w), b0 = n, b1 = -2 * n, b2 = n, a1 = 2 * (w * w - 1) * n, a2 = (1 - w / q + w * w) * n; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; x[i] = y; } }
+const ROOM = +(process.env.ROOM || 0.5), DRIVE = +(process.env.DRIVE || 3), SNR = +(process.env.SNR || 40);
+function speaker(x, sr) {
+  hp2(x, sr, 500); hp2(x, sr, 500);
+  let pk = 0; for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+  const g = DRIVE / (pk || 1), d = Math.tanh(DRIVE);
+  for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * g) / d * 0.5;
+}
+function room(x) {   // 16 kHz で：まばらな反射 400 本（0.5 秒で -60dB）＋雑音
+  const taps = []; for (let k = 0; k < 400; k++) { const d = Math.floor(80 + rnd() * 8000); taps.push([d, (rnd() - 0.5) * 2 * Math.pow(10, -3 * d / 8000) * 0.12]); }
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) { let s = x[i]; for (let k = 0; k < taps.length; k++) { const j = i - taps[k][0]; if (j >= 0) s += x[j] * taps[k][1] * ROOM * 2; } y[i] = s; }
+  let e = 0; for (let i = 0; i < y.length; i++) e += y[i] * y[i]; const nz = Math.sqrt(e / y.length) * Math.pow(10, -SNR / 20) * Math.sqrt(12);
+  for (let i = 0; i < y.length; i++) y[i] += (rnd() - 0.5) * nz;
+  return y;
+}
 // 16 kHz へ（窓つき sinc・低域通過 7.2 kHz）
 function resample(x, sr) {
   const ratio = sr / 16000, n = Math.floor(x.length / ratio), out = new Float32Array(n), fc = 7200 / sr, H = 24;
@@ -79,7 +97,11 @@ function bars(f0) {
   for (const f of files) {
     const w = readWav(path.join(dir, f)), ref = readRef(path.join(dir, f.replace('.wav', 'REF.txt')));
     if (PHONE) phone(w.x, w.sr);
-    const x = resample(w.x, w.sr);
+    if (ROOMSIM) speaker(w.x, w.sr);
+    let x = resample(w.x, w.sr);
+    if (ROOMSIM) x = room(x);
+    if (process.env.GAIN) for (let i = 0; i < x.length; i++) x[i] *= +process.env.GAIN;   // 小さく録れたときのまね
+    if (process.env.NORM) { let e = 0; for (let i = 0; i < x.length; i++) e += x[i] * x[i]; const g = +process.env.NORM / Math.sqrt(e / x.length || 1e-12); for (let i = 0; i < x.length; i++) x[i] *= g; }
     const c0 = Date.now();
     const r = await sess.run({ [sess.inputNames[0]]: new ort.Tensor('float32', x, [1, x.length]) });
     const cpu = (Date.now() - c0) / 1000;

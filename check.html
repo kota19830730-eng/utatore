@@ -317,6 +317,8 @@
   const first = fromLink(location.hash);
   if (first) pick(first);
   requestAnimationFrame(tick);
+  // 調べるとき用（コンソールで UTCheck()）
+  window.UTCheck = function () { let ps = null, ct = null; try { ps = player.getPlayerState(); ct = player.getCurrentTime(); } catch (e) {} return { ytState: ytState, ps: ps, ct: ct, ctx: ctx && ctx.state, curM: curM }; };
 })();
 </script>
 </body>

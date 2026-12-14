@@ -135,10 +135,41 @@
     return clk.base + (t - clk.at) / 1000;
   }
   function picks() { const l = A.store().ytList; return SIM && MODE === 'ytpick' ? [{ id: 'aaaaaaaaaa1', title: 'カラオケ 練習用の曲 その1（ガイドメロディなし）', rate: 72, g: 1 }, { id: 'aaaaaaaaaa2', title: 'カラオケ 練習用の曲 その2', rate: 58 }, { id: 'aaaaaaaaaa3', title: 'ピアノ伴奏 スローテンポ', rate: null }] : (l || []); }
+  let simGone = {};
+  // 履歴から消す（v0.10）：曲名と、その曲のガイドバーを端末から消す
+  function forget(id) {
+    if (SIM) { simGone[id] = 1; return; }
+    const st = A.store();
+    st.ytList = (st.ytList || []).filter(function (p) { return p.id !== id; });
+    if (st.guides) delete st.guides[id];
+    A.save();
+  }
+  function delBtn(p) {
+    const d = document.createElement('button'); d.type = 'button'; d.className = 'pdel'; d.textContent = '削除';
+    d.setAttribute('aria-label', (p.title || 'YouTubeの動画') + 'を削除');
+    let tm = 0;
+    d.addEventListener('click', function () {
+      if (!d.classList.contains('is-armed')) {          // 1回目：確かめる（2回目で消える・3秒で元にもどる）
+        d.classList.add('is-armed'); d.textContent = 'もう一度';
+        tm = setTimeout(function () { d.classList.remove('is-armed'); d.textContent = '削除'; }, 3000);
+        return;
+      }
+      clearTimeout(tm); forget(p.id); renderPicks();
+    });
+    return d;
+  }
   function openYt(err) {
-    const list = picks().slice(0, PICKS), box = $('ytPicks');
+    renderPicks();
+    const e = $('ytErr'); e.textContent = err || ''; e.hidden = !err;
+    aiBox();
+    if (AI && AI.status() === 'ready' && !SIM) AI.verify().then(function (ok) { if (!ok) aiBox(); });
+    A.show('yt');
+  }
+  function renderPicks() {
+    const list = picks().filter(function (p) { return !simGone[p.id]; }).slice(0, PICKS), box = $('ytPicks');
     box.innerHTML = '';
     list.forEach(function (p) {
+      const row = document.createElement('div'); row.className = 'prow';
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pick';
       const name = document.createElement('span'); name.textContent = p.title || 'YouTubeの動画';
       b.appendChild(name);
@@ -146,13 +177,10 @@
       const r = document.createElement('b'); r.textContent = p.rate == null ? '–' : p.rate + '%';
       b.appendChild(r);
       b.addEventListener('click', function () { go({ id: p.id, t: 0, title: p.title || '' }); });
-      box.appendChild(b);
+      row.appendChild(b); row.appendChild(delBtn(p));
+      box.appendChild(row);
     });
     $('ytPicksBox').hidden = !list.length;
-    const e = $('ytErr'); e.textContent = err || ''; e.hidden = !err;
-    aiBox();
-    if (AI && AI.status() === 'ready' && !SIM) AI.verify().then(function (ok) { if (!ok) aiBox(); });
-    A.show('yt');
   }
   async function go(v, learn) { if (await A.startAudio()) start(v, learn); else A.show('home'); }
   function remember(rate) {
@@ -575,7 +603,10 @@
     const fakeSrc = { id: 'aaaaaaaaaa1', t: 0, title: '' };
     if (/tip/.test(location.hash)) A.show('songtip');
     else if (MODE === 'src') A.show('songsrc');
-    else if (MODE === 'ytpick') openYt(/err/.test(location.hash) ? 'この動画はここでは再生できません（外部での再生が禁止されているか、非公開の動画です）。別の動画を試してください。' : '');
+    else if (MODE === 'ytpick') {
+      openYt(/err/.test(location.hash) ? 'この動画はここでは再生できません（外部での再生が禁止されているか、非公開の動画です）。別の動画を試してください。' : '');
+      if (/arm/.test(location.hash)) setTimeout(function () { const d = document.querySelector('.pdel'); if (d) d.click(); }, 2000);   // &arm＝「もう一度」の見た目
+    }
     else if (MODE === 'learn') start(fakeSrc, true);
     else if (MODE === 'learnres') { src = fakeSrc; setTimeout(function () { learnDone({ notes: fakeGuide(200), tune: 0, cov: 0.62, dur: 214 }); }, 300); }
     else { start(MODE === 'yt' || MODE === 'guide' || MODE === 'guideres' ? fakeSrc : null); if (MODE === 'res' || MODE === 'guideres') setTimeout(finish, 34000); }

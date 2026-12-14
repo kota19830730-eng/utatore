@@ -147,6 +147,11 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .pick:active i { background: var(--y); color: var(--k); }
 .pick b { font: italic 800 26px/1 var(--num); white-space: nowrap; }
 .pick:active { background: var(--k); color: var(--y); }
+/* 履歴の行：曲（押すと歌う）＋ 右はしの「削除」（2回押すと消える） */
+.prow { display: flex; align-items: stretch; border-top: 2px solid var(--fg); }
+.prow .pick { border-top: 0; flex: 1; min-width: 0; }
+.pdel { flex: none; width: 72px; margin-left: 12px; border-left: 2px solid var(--fg); font-size: 12.5px; font-weight: 700; color: var(--fg); text-align: center; }
+.pdel.is-armed { background: var(--k); color: var(--y); }
 .yt { position: relative; margin: 10px calc(var(--pad) * -1) 0; aspect-ratio: 16 / 9; max-height: 36dvh; background: #000; }
 .yt iframe, .yt > div { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .yt + .lane { margin-top: 0; }

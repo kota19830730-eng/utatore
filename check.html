@@ -297,6 +297,8 @@
   function tick() {
     requestAnimationFrame(tick);
     if (!G) return;
+    // 状態の知らせ（onStateChange）が届かないことがあるので、毎回たずねる
+    try { if (player && player.getPlayerState) { const s = player.getPlayerState(); if (typeof s === 'number') ytState = s; } } catch (e) {}
     const t = performance.now(), ps = vsec(t), q = ps + lag;
     const hit = ytState === 1 ? ME.at(G.notes, q, 0) : [];
     const cur = hit[0] || null;

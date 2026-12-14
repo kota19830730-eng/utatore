@@ -35,6 +35,46 @@
     return { sr: sr, x: x };
   }
   function readRef(t) { return t.split(/\r?\n/).map(function (l) { const a = l.trim().split(/\s+/); return a.length >= 2 ? { t: +a[0], m: +a[1] > 0 ? 69 + 12 * Math.log2(+a[1] / 440) : null } : null; }).filter(Boolean); }
+  // &tab＝パソコンの「このタブの音を直接もらう」道（app.js の startTab と同じ頼み方）で通す。
+  //   曲を <audio> で鳴らし、getDisplayMedia でタブの音をもらって AI と前の方式に渡す。ボタンを本物のクリックで押すこと（tools/tabtest_run.js）
+  async function tabTest() {
+    document.body.insertAdjacentHTML('afterbegin', '<button id="go" style="font-size:40px;padding:40px">GO</button>');
+    await new Promise(function (r) { document.getElementById('go').addEventListener('click', r, { once: true }); log('GO を押して'); });
+    const ctx = new AudioContext();
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' });
+    const tr = stream.getAudioTracks();
+    log('共有：音のトラック ' + tr.length + '・絵 ' + stream.getVideoTracks().length + '・sr ' + ctx.sampleRate + (tr[0] ? '・' + JSON.stringify(tr[0].getSettings()) : ''));
+    if (!tr.length) return;
+    const node = ctx.createMediaStreamSource(new MediaStream(tr)), an = ctx.createAnalyser(), sp = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+    an.fftSize = 8192; an.smoothingTimeConstant = 0; mute.gain.value = 0;
+    node.connect(an); node.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+    const buf = new Float32Array(8192);
+    let tp = 0, tg = 0;
+    for (const name of FILES) {
+      const ab = await (await fetch(WAV + name + '.wav')).arrayBuffer();
+      const ref = readRef(await (await fetch(WAV + name + 'REF.txt')).text());
+      const au = new Audio(URL.createObjectURL(new Blob([ab], { type: 'audio/wav' })));
+      const s = new AI.Session(), L = new ME.Learner(ctx.sampleRate);
+      let rms = 0, nb = 0;
+      sp.onaudioprocess = function (e) { if (au.paused || au.ended) return; const b = new Float32Array(e.inputBuffer.getChannelData(0)); let x = 0; for (let i = 0; i < b.length; i++) x += b[i] * b[i]; rms += x / b.length; nb++; s.push(b, ctx.sampleRate, au.currentTime); };
+      const iv = setInterval(function () { if (au.paused || au.ended) return; an.getFloatTimeDomainData(buf); L.push(buf, au.currentTime); }, 40);
+      await au.play();
+      await new Promise(function (r) { au.addEventListener('ended', r, { once: true }); });
+      clearInterval(iv); sp.onaudioprocess = null;
+      const frames = await s.finish(), old = L.build();
+      if (!frames) { log(name + ': 失敗 ' + (s.err && s.err.message)); continue; }
+      // 時間のずれ（もらう道のおくれ）を −0.4〜0.4 秒でさがす
+      function score(notes, lag) { let pt = 0, pg = 0, has = 0, hit = 0; ref.forEach(function (r) { const t = r.t + lag, gs = ME.at(notes, t, 0); if (gs.length) { pt++; if (r.m != null && Math.abs(ME.diff(r.m, gs[0].m)) <= 0.7) pg++; } if (r.m != null) { has++; if (ME.at(notes, t, 0.05).some(function (x) { return Math.abs(ME.diff(r.m, x.m)) <= 0.7; })) hit++; } }); return { pt: pt, pg: pg, cor: pt ? pg / pt : 0, cov: has ? hit / has : 0 }; }
+      const g = ME.fromF0(frames), filled = ME.fill(g.notes, old.notes);
+      let best = 0, bv = -1; for (let lag = -0.4; lag <= 0.401; lag += 0.02) { const v = score(g.notes, lag).cov; if (v > bv) { bv = v; best = lag; } }
+      const a0 = score(g.notes, 0), a1 = score(g.notes, best), f1 = score(filled, best), o1 = score(old.notes, best);
+      tp += f1.pt; tg += f1.pg;
+      const P = function (v) { return Math.round(v * 100) + '%'; };
+      log(name + ': 入った音 ' + (10 * Math.log10(rms / Math.max(1, nb) || 1e-12)).toFixed(1) + 'dB・おくれ ' + Math.round(best * 1000) + 'ms｜AI だけ：正しい ' + P(a1.cor) + '・ひろえた ' + P(a1.cov) + '（おくれ直さず ' + P(a0.cov) + '）｜AI＋うめる：正しい ' + P(f1.cor) + '・ひろえた ' + P(f1.cov) + '・バー ' + filled.length + '｜前の方式だけ：正しい ' + P(o1.cor) + '・ひろえた ' + P(o1.cov) + '｜計算は曲の ' + Math.round(s.ms / 1000 / s.sec * 100) + '%');
+    }
+    log('合計（AI＋うめる）正しいバー ' + Math.round(tg / tp * 100) + '%');
+    stream.getTracks().forEach(function (t) { t.stop(); });
+  }
   try {
     log('状態 ' + AI.status());
     const t0 = performance.now();
@@ -42,6 +82,7 @@
     await AI.download(function (p) { const k = Math.floor(p * 10); if (k !== lastP) { lastP = k; log('入れる ' + Math.round(p * 100) + '%'); } });
     log('入れた ' + ((performance.now() - t0) / 1000).toFixed(1) + '秒・状態 ' + AI.status() + '・のこっているか ' + (await AI.verify()));
     let tp = 0, tg = 0;
+    if (q.has('tab')) { await tabTest(); AI.release(); log('[DONE]'); return; }
     for (const name of FILES) {
       const w = readWav(await (await fetch(WAV + name + '.wav')).arrayBuffer());
       const ref = readRef(await (await fetch(WAV + name + 'REF.txt')).text());

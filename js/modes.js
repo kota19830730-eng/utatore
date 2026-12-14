@@ -21,7 +21,7 @@
 
   /* ---------- 共通のけっか画面 ---------- */
   const outS = Surface($('outPlot'));
-  let outAgain = null, outPlot = null;
+  let outAgain = null, outPlot = null, outExtra = null;
   function out(o) {
     $('outLbl').textContent = o.label;
     $('outHead').innerHTML = o.head;
@@ -39,6 +39,8 @@
     $('outFine').textContent = o.fine || '';
     $('btnOutAgain').textContent = o.againLabel || 'もう一度';
     outAgain = o.again; outPlot = o.plot || null;
+    outExtra = o.extraLabel ? o.extra : null;
+    const ex = $('btnOutExtra'); ex.textContent = o.extraLabel || ''; ex.hidden = !o.extraLabel;
     $('outPlotBox').hidden = !outPlot;
     $('outPlotBox').style.height = (o.plotH || 84) + 'px';
     A.show('out');
@@ -46,6 +48,7 @@
   }
   window.UTOut = out;   // songui.js（ガイドのできあがり）も使う
   $('btnOutAgain').addEventListener('click', function () { if (outAgain) outAgain(); });
+  $('btnOutExtra').addEventListener('click', function () { if (outExtra) outExtra(); });
   $('btnOutHome').addEventListener('click', function () { A.show('home'); });
 
   /* ---------- はじめの画面：前回のきろく ---------- */

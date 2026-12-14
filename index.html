@@ -94,7 +94,8 @@
       <button class="btn" id="btnYtPaste" type="button">貼り付け</button>
     </div>
     <p class="err" id="ytErr" hidden></p>
-    <p class="hint">YouTubeの「共有」→「コピー」でリンクをコピーできます。イヤホンは使わず、スピーカーで流してください。ガイドバーを作るなら、歌手の声が入った動画が向いています。</p>
+    <p class="note" id="ytNote" hidden></p>
+    <p class="hint" id="ytHint">YouTubeの「共有」→「コピー」でリンクをコピーできます。イヤホンは使わず、スピーカーで流してください。ガイドバーを作るなら、歌手の声が入った動画が向いています。</p>
     <div class="picks" id="ytPicksBox" hidden>
       <p class="step"><span>履歴</span></p>
       <div id="ytPicks"></div>
@@ -205,7 +206,26 @@
     <p class="fine" id="outFine"></p>
     <div class="btns btns--col">
       <button class="btn btn--main" id="btnOutAgain" type="button">もう一度</button>
+      <button class="btn" id="btnOutExtra" type="button" hidden></button>
       <button class="btn btn--ghost" id="btnOutHome" type="button">ホームへ</button>
+    </div>
+  </section>
+
+  <section class="scr" id="scr-send" hidden>
+    <p class="step"><span>01 ・ SONG ・ GUIDE</span><span>送る</span></p>
+    <h2 class="ask" id="sendTtl">ガイドバーをスマホへ送る</h2>
+    <p class="send__name"><b id="sendName"></b><span id="sendInfo"></span></p>
+    <div class="send__qr" id="sendQr" hidden></div>
+    <p class="hint" id="sendQrYes">スマホのカメラでQRコードを読むと、うたトレが開いてガイドバーが入ります。</p>
+    <p class="hint" id="sendQrNo" hidden>下のリンクをコピーして、メールやメッセージで自分のスマホへ送り、スマホで開いてください。うたトレが開いてガイドバーが入ります。</p>
+    <div class="field">
+      <input id="sendUrl" type="text" readonly aria-label="ガイドバーのリンク">
+      <button class="btn" id="btnSendCopy" type="button">コピー</button>
+    </div>
+    <p class="note" id="sendMsg"></p>
+    <p class="fine">ガイドバー（音の高さと時間）だけがリンクの中に入っています。曲や声は入っていません。どこのサーバーにも保存しません。</p>
+    <div class="btns btns--col">
+      <button class="btn btn--ghost" id="btnSendBack" type="button">戻る</button>
     </div>
   </section>
 
@@ -215,6 +235,7 @@
 <script src="js/melody.js"></script>
 <script src="js/train.js"></script>
 <script src="js/ytlink.js"></script>
+<script src="js/share.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/app.js"></script>
 <script src="js/songui.js"></script>

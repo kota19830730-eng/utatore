@@ -11,6 +11,8 @@
   const A = window.UTApp, $ = A.$, SG = window.UTSong, Y = window.UTYt, ME = window.UTMelody, AI = window.UTAi;
   const SIM = A.sim.indexOf('song') === 0, MODE = SIM ? A.sim.slice(5) : '';
   const PICKS = 6;           // 履歴に出す数
+  const SH = window.UTShare;
+  const PC = SIM ? /pc/.test(location.hash) : !!A.canTab;   // パソコン（タブの音を直接もらえる）。見本は &pc
   const SEG_MS = 10000;      // 結果のグラフ：10 秒ごと
   const MIN_SUNG_MS = 5000;  // これより声が少ないときは結果を出さない
   const G_TOL = 0.5;         // ガイドに合っている＝半音の半分以内
@@ -34,12 +36,13 @@
   function hasGuide(id) { return !!((A.store().guides || {})[id]); }
 
   // v＝動画（なければ別の機器）。learn＝歌わずに曲を聞かせてガイドを作る
-  function start(v, learn) {
+  function start(v, learn, tab) {
     src = v || null;
+    if (!tab) A.endTab();
     eng = new SG.Engine(A.sampleRate());
     T = { at: A.now(), sung: 0, ok: 0, sharp: 0, flat: 0, out: 0, segs: [], trail: [], center: null, last: null, keyAt: 0, yt: !!src,
       learn: !!learn, L: learn ? new ME.Learner(A.sampleRate()) : null, built: [], builtAt: 0, live: null,
-      guide: src && !learn ? guideOf(src.id) : null, gk: 0, gkVote: 0, gkN: 0, gc: null, hits: [], ps: 0 };
+      guide: src && !learn ? guideOf(src.id) : null, gk: 0, gkVote: 0, gkN: 0, gc: null, hits: [], ps: 0, tab: !!tab };
     clk.last = -1;
     // AI が入っていれば、聞かせる回のマイクの音を とぎれなく AI にも渡す（今のやり方も いっしょに動かして、だめなときの代わりにする）
     if (learn && src && !SIM && AI && AI.status() === 'ready') {
@@ -54,7 +57,7 @@
     $('songUnit').textContent = learn ? '% 記録' : '% 一致';
     $('songNum').classList.remove('is-ok');
     setState(src ? '動画を読み込み中' : 'キーを判定中');
-    say(learn ? '歌わずに、曲を聞かせる' : src ? '動画が始まったら歌う' : '曲を流して歌う', '');
+    say(tab ? '動画の音を直接聞いています' : learn ? '歌わずに、曲を聞かせる' : src ? '動画が始まったら歌う' : '曲を流して歌う', '');
     $('ytBox').hidden = !src;
     $('scr-song').classList.toggle('has-yt', !!src);
     A.show('song');
@@ -62,7 +65,7 @@
     requestAnimationFrame(size);
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
   }
-  function stop() { try { if (lock) lock.release(); } catch (e) {} lock = null; if (T && T.tapStop) { T.tapStop(); T.tapStop = null; } }
+  function stop() { try { if (lock) lock.release(); } catch (e) {} lock = null; if (T && T.tapStop) { T.tapStop(); T.tapStop = null; } A.endTab(); }
   function setState(t) { const el = $('songState'); if (el.textContent !== t) el.textContent = t; }
   function say(t, cls) { const el = $('songSay'); if (el.textContent !== t) el.textContent = t; el.className = 'say' + (cls ? ' ' + cls : ''); }
 
@@ -158,9 +161,14 @@
     });
     return d;
   }
-  function openYt(err) {
+  function openYt(err, note) {
     renderPicks();
     const e = $('ytErr'); e.textContent = err || ''; e.hidden = !err;
+    const nt = $('ytNote'); nt.textContent = note || ''; nt.hidden = !note;
+    // パソコンでは、ガイドバーは動画の音を直接聞いて作る
+    $('btnYtLearn').textContent = PC ? 'ガイドバーを作る（動画の音を直接聞く）' : 'ガイドバーを作る（1回聞かせる）';
+    $('ytHint').textContent = PC ? 'YouTubeの「共有」→「コピー」でリンクをコピーできます。パソコンでは、動画の音をスピーカーを通さず直接聞いてガイドバーを作り、できたガイドバーをスマホへ送れます。歌手の声が入った動画が向いています。'
+      : 'YouTubeの「共有」→「コピー」でリンクをコピーできます。イヤホンは使わず、スピーカーで流してください。ガイドバーを作るなら、歌手の声が入った動画が向いています。';
     aiBox();
     if (AI && AI.status() === 'ready' && !SIM) AI.verify().then(function (ok) { if (!ok) aiBox(); });
     A.show('yt');
@@ -177,12 +185,34 @@
       const r = document.createElement('b'); r.textContent = p.rate == null ? '–' : p.rate + '%';
       b.appendChild(r);
       b.addEventListener('click', function () { go({ id: p.id, t: 0, title: p.title || '' }); });
-      row.appendChild(b); row.appendChild(delBtn(p));
+      row.appendChild(b);
+      // パソコン：ガイドのある曲は、あとからでもスマホへ送れる
+      if (PC && SH && (p.g || (!SIM && hasGuide(p.id)))) {
+        const sd = document.createElement('button'); sd.type = 'button'; sd.className = 'pdel'; sd.textContent = '送る';
+        sd.setAttribute('aria-label', (p.title || 'YouTubeの動画') + 'のガイドバーをスマホへ送る');
+        sd.addEventListener('click', function () {
+          const st = SIM ? null : (A.store().guides || {})[p.id];
+          openSend(st ? { id: p.id, title: p.title || '', ai: !!st.ai, tune: st.tune || 0, cov: st.cov || 0, notes: ME.unpack(st.n) } : { id: p.id, title: p.title || '', ai: true, tune: 0, cov: 62, notes: fakeGuide(200) });
+        });
+        row.appendChild(sd);
+      }
+      row.appendChild(delBtn(p));
       box.appendChild(row);
     });
     $('ytPicksBox').hidden = !list.length;
   }
-  async function go(v, learn) { if (await A.startAudio()) start(v, learn); else A.show('home'); }
+  async function go(v, learn) {
+    // パソコンでガイドバーを作るとき：このタブの音を直接もらう（マイクは使わない・v0.13）
+    if (learn && PC) {
+      const r = await A.startTab();
+      if (r === true) { start(v, true, true); return; }
+      $('ytUrl').value = 'https://youtu.be/' + v.id;
+      openYt(r === 'noaudio' ? '音が共有されませんでした。もう一度押して、出てくる窓で「タブの音声も共有する」をオンにしてから「共有」を押してください。'
+        : '共有がキャンセルされました。もう一度押して、出てくる窓で「共有」（または「許可」）を押してください。動画の音をアプリが直接聞くために使います。画面や音はどこにも送りません。');
+      return;
+    }
+    if (await A.startAudio()) start(v, learn); else A.show('home');
+  }
   function remember(rate) {
     const st = A.store(), l = (st.ytList || []).filter(function (p) { return p.id !== src.id; });
     const old = (st.ytList || []).filter(function (p) { return p.id === src.id; })[0];
@@ -290,7 +320,7 @@
       if (t - T.builtAt > 1200) { T.built = T.L.build().notes; T.builtAt = t; }
     }
     T.ps = ps;
-    setState(T.ai ? 'メロディを記録中・AI' : 'メロディを記録中');
+    setState((T.ai ? 'メロディを記録中・AI' : 'メロディを記録中') + (T.tab ? '・直接' : ''));
     let dur = SIM ? 60 : 0;
     try { if (!SIM && player.getDuration) dur = player.getDuration() || 0; } catch (e) {}
     $('songPct').textContent = dur > 0 ? Math.min(100, Math.round(ps / dur * 100)) : '--';
@@ -427,6 +457,7 @@
     if (t.learn) {
       T = null;
       const old = SIM ? { notes: fakeGuide(60), tune: 0, cov: 0.62, dur: 60 } : t.L.build();
+      old.tab = t.tab;
       if (t.ai) finishAi(t, old); else learnDone(old);
       return;
     }
@@ -509,6 +540,7 @@
           g.cov = Math.min(1, sum / g.dur);
         }
         g.inDb = ai.rms ? Math.round(20 * Math.log10(ai.rms)) : -99;
+        g.tab = t.tab;
       }
       // 調べるとき用（コンソールで UTAiLast）
       window.UTAiLast = { failed: ai.failed, err: ai.err ? String(ai.err.message || ai.err) : '', frames: frames ? frames.length : 0, voiced: frames ? frames.filter(function (f) { return f.m != null; }).length : 0, bars: g ? g.notes.length : 0, lag: g ? g.lag : 0, rt: g ? g.rt : 0, oldBars: old.notes.length, inDb: ai.rms ? Math.round(20 * Math.log10(ai.rms)) : -99 };
@@ -546,7 +578,7 @@
       rate: good ? 'ガイド完成' : '',
       rows: (good ? [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: 'バーのある時間', v: Math.round(g.cov * 100) + '%' }] : [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: '拾えたバー', v: g.notes.length + '本' }])
         .concat([{ k: '聞き取り', v: g.ai ? (g.filled ? 'AI＋かんたん' + g.filled + '本' : 'AI') : g.aiFail === 'err' ? 'かんたん（AIは失敗）' : g.aiFail ? 'かんたん（AIでは拾えず）' : 'かんたん' }])
-        .concat(g.ai && g.inDb > -99 ? [{ k: 'マイクの音', v: (g.inDb < -45 ? '小さい ' : 'ふつう ') + g.inDb + 'dB' }] : []),
+        .concat(g.tab ? [{ k: '音の入口', v: '直接（パソコン）' }] : g.ai && g.inDb > -99 ? [{ k: 'マイクの音', v: (g.inDb < -45 ? '小さい ' : 'ふつう ') + g.inDb + 'dB' }] : []),
       plot: g.notes.length ? function (s) {
         const c = s.c, w = s.w, h = s.h, pad = 14, rows = Math.max(8, hi - lo + 1), rh = (h - pad * 2) / rows, end = Math.max(g.dur, g.notes[g.notes.length - 1].t1);
         c.fillStyle = Yc;
@@ -556,11 +588,56 @@
       hint: good ? 'この曲のガイドバーを保存しました。次からは、流れてくるバーに合わせて歌えます。同じ動画を選ぶと自動で出ます。'
         : g.dur < 20 ? '聞いた時間が短すぎました。曲を最後まで（少なくとも20秒）聞かせてください。'
         : '歌手の声が入った動画か、「ガイドメロディあり」のカラオケ動画で試してください。伴奏だけの動画にはメロディが入っていません。音量を少し上げると拾いやすくなります。',
-      fine: g.ai ? 'バーは、AI（RMVPE）がこの端末の中で歌声を聞き取って作ったものです。かんたんな聞き取りより正確ですが、間違う所もあります。' + (g.filled ? 'AIが拾えなかったすきまは、かんたんな聞き取りで補っています。' : '') + (g.inDb < -45 ? 'マイクに入った音が小さめです。端末の音量を上げると拾いやすくなります。' : '') + '端末の中だけに保存します。'
+      fine: g.ai ? 'バーは、AI（RMVPE）がこの端末の中で歌声を聞き取って作ったものです。かんたんな聞き取りより正確ですが、間違う所もあります。' + (g.filled ? 'AIが拾えなかったすきまは、かんたんな聞き取りで補っています。' : '') + (!g.tab && g.inDb < -45 ? 'マイクに入った音が小さめです。端末の音量を上げると拾いやすくなります。' : '') + '端末の中だけに保存します。'
         : 'バーは、アプリがマイクで聞き取って作ったものです。伴奏の音を拾って、ところどころ間違うことがあります。端末の中だけに保存します。' + (g.aiFail === 'err' ? 'AIの聞き取りが途中で止まったので、かんたんな聞き取りで作りました。' : g.aiFail ? 'AIでは歌声をあまり拾えなかったので、かんたんな聞き取りで作りました。' : ''),
       againLabel: good ? 'このガイドで歌う' : 'もう一度聞かせる',
-      again: function () { go({ id: v.id, t: 0, title: v.title || '' }, !good); }
+      again: function () { go({ id: v.id, t: 0, title: v.title || '' }, !good); },
+      extraLabel: good && SH ? (PC ? 'スマホへ送る' : 'ほかの端末へ送る') : '',
+      extra: function () { openSend({ id: v.id, title: v.title || '', ai: !!g.ai, tune: g.tune, cov: g.cov * 100, notes: g.notes }); }
     });
+  }
+
+  /* ---------- ガイドバーをほかの端末へ送る・受け取る（v0.13） ---------- */
+  // リンク（…/utatore/#g=文字）にする。# より後ろはサーバーへ送られない
+  function shareUrl(g) {
+    const s = SH && SH.encode(g);
+    if (!s) return '';
+    const base = /^https:/.test(location.protocol) ? location.origin + location.pathname : 'https://kota19830730-eng.github.io/utatore/';
+    return base + '#g=' + s;
+  }
+  let sendUrl = '';
+  function openSend(g) {
+    sendUrl = shareUrl(g);
+    $('sendTtl').textContent = PC ? 'ガイドバーをスマホへ送る' : 'ガイドバーをほかの端末へ送る';
+    $('sendName').textContent = g.title || 'YouTubeの動画';
+    $('sendInfo').textContent = 'バー ' + g.notes.length + '本';
+    $('sendUrl').value = sendUrl;
+    $('sendMsg').textContent = '';
+    const box = $('sendQr'), ok = !!(window.UTQr && sendUrl && window.UTQr.draw(box, sendUrl));
+    box.hidden = !ok;
+    $('sendQrYes').hidden = !ok; $('sendQrNo').hidden = ok;
+    A.show('send');
+  }
+  $('btnSendCopy').addEventListener('click', function () {
+    const done = function (ok) { $('sendMsg').textContent = ok ? 'コピーしました。メールやメッセージで自分のスマホへ送り、スマホで開いてください。' : 'コピーできませんでした。上のリンクを長押しして、コピーしてください。'; };
+    try { navigator.clipboard.writeText(sendUrl).then(function () { done(true); }, function () { done(false); }); }
+    catch (e) { try { $('sendUrl').select(); done(document.execCommand('copy')); } catch (e2) { done(false); } }
+  });
+  $('btnSendBack').addEventListener('click', function () { openYt(''); });
+  // 受け取る：リンクで開かれたとき。端末の中に保存して、履歴の一番上に出す
+  function receive() {
+    const m = location.hash.match(/(?:^#|&)g=([A-Za-z0-9_-]+)/);
+    if (!m || !SH) return false;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    const g = SH.decode(m[1]);
+    if (!g) { openYt('ガイドバーのリンクが読み取れませんでした。リンクが途中で切れていないか確かめて、もう一度開いてください。'); return true; }
+    const st = A.store(), gs = st.guides || (st.guides = {});
+    gs[g.id] = { v: ME.VER, ai: g.ai ? 1 : 0, n: ME.pack(g), tune: g.tune, cov: g.cov, at: Date.now(), from: 1 };
+    const old = (st.ytList || []).filter(function (p) { return p.id === g.id; })[0];
+    st.ytList = [{ id: g.id, title: g.title || (old && old.title) || '', rate: old ? old.rate : null, at: new Date().toISOString().slice(0, 10) }].concat((st.ytList || []).filter(function (p) { return p.id !== g.id; })).slice(0, 30);
+    A.save();
+    openYt('', 'ガイドバーを受け取りました（' + g.notes.length + '本）。履歴の一番上の曲を押すと、バーに合わせて歌えます。');
+    return true;
   }
 
   /* ---------- AI を入れる（YouTube の画面） ---------- */
@@ -617,9 +694,13 @@
       openYt(/err/.test(location.hash) ? 'この動画はここでは再生できません（外部での再生が禁止されているか、非公開の動画です）。別の動画を試してください。' : '');
       if (/arm/.test(location.hash)) setTimeout(function () { const d = document.querySelector('.pdel'); if (d) d.click(); }, 2000);   // &arm＝「もう一度」の見た目
     }
-    else if (MODE === 'learn') start(fakeSrc, true);
+    else if (MODE === 'send') openSend({ id: fakeSrc.id, title: 'カラオケ 練習用の曲 その1', ai: true, tune: 0, cov: 62, notes: fakeGuide(200) });
+    else if (MODE === 'got') openYt('', 'ガイドバーを受け取りました（325本）。履歴の一番上の曲を押すと、バーに合わせて歌えます。');
+    else if (MODE === 'learn') start(fakeSrc, true, PC);
     else if (MODE === 'learnres') { src = fakeSrc; setTimeout(function () { learnDone(/aifill/.test(location.hash) ? { notes: fakeGuide(200), tune: 0, cov: 0.71, dur: 214, ai: true, filled: 12, inDb: -48 } : { notes: fakeGuide(200), tune: 0, cov: 0.62, dur: 214 }); }, 300); }   // &aifill＝AI＋うめた結果の見た目
     else { start(MODE === 'yt' || MODE === 'guide' || MODE === 'guideres' ? fakeSrc : null); if (MODE === 'res' || MODE === 'guideres') setTimeout(finish, 34000); }
+  } else if (receive()) {
+    // 送られてきたガイドバーを受け取った
   } else {
     // YouTube アプリの「共有」からうたトレを選んだとき（ホーム画面に入れてあるときだけ出る）
     try {

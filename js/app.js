@@ -7,7 +7,7 @@
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.12';
+  const VERSION = '0.13';
   const ROUNDS = 5;
   const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
   const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた
@@ -27,6 +27,10 @@
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  // ほかの画面（Chrome のタブとホーム画面のアプリ）で記録が変わったら読みなおす。
+  // 送られてきたガイドバーのリンクは Chrome で開くことがあるので、こちらの古い記録で上書きしないように（v0.13）
+  window.addEventListener('storage', function (e) { if (e.key === KEY) store = load(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) store = load(); });
   function now() { return performance.now(); }
 
   function show(name) {
@@ -43,16 +47,48 @@
     if (!audioP) audioP = initAudio().then(function (ok) { audioP = null; return ok; });
     return audioP;
   }
-  async function initAudio() {
+  async function graph() {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
-    if (micOn) return true;
+    if (analyser) return;
     analyser = ctx.createAnalyser();
     analyser.fftSize = 8192;   // 曲に合わせる計算（song.js）が 8192 点をつかう。声の高さはさいごの 2048 点
     analyser.smoothingTimeConstant = 0;
     buf = new Float32Array(analyser.fftSize);
     // どのブラウザでもはかる部品が動くように、音量 0 で出口につなぐ（マイクの音は鳴らさない）
     const mute = ctx.createGain(); mute.gain.value = 0; analyser.connect(mute); mute.connect(ctx.destination);
+  }
+  /* パソコン：このタブの音（YouTube の動画の音）を、スピーカーとマイクを通さずに直接もらう（v0.13）。
+     マイクの代わりに analyser と tap へつなぐ。返すもの：true／'cancel'（やめた）／'noaudio'（音を共有しなかった） */
+  let tabStream = null, tabNode = null, micNode = null;
+  const canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent);
+  async function startTab() {
+    await graph();
+    endTab();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' });
+    } catch (e) { return 'cancel'; }
+    const tracks = stream.getAudioTracks();
+    if (!tracks.length) { stream.getTracks().forEach(function (t) { t.stop(); }); return 'noaudio'; }
+    tabStream = stream;
+    tabNode = ctx.createMediaStreamSource(new MediaStream(tracks));
+    if (inNode) { try { inNode.disconnect(analyser); } catch (e) {} }
+    micNode = inNode;
+    tabNode.connect(analyser); inNode = tabNode;
+    tracks[0].addEventListener('ended', endTab);     // 「共有を停止」を押された
+    return true;
+  }
+  function endTab() {
+    if (!tabStream) return;
+    try { tabStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    try { tabNode.disconnect(); } catch (e) {}
+    inNode = micNode; if (inNode && analyser) { try { inNode.connect(analyser); } catch (e) {} }
+    tabStream = null; tabNode = null; micNode = null;
+  }
+  async function initAudio() {
+    await graph();
+    if (micOn) return true;
     if (sim.indexOf('osc:') === 0) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = +sim.slice(4) || 220;
       const g = ctx.createGain(); g.gain.value = 0.2;
@@ -329,13 +365,14 @@
     // マイクの音を とぎれなく受けとる（AI 用）。fn(Float32Array, sampleRate)。返すもの＝止める関数
     tap: function (fn) {
       if (!ctx || !inNode || !ctx.createScriptProcessor) return null;
-      const sp = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+      const sp = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(), from = inNode;
       mute.gain.value = 0;
       sp.onaudioprocess = function (e) { fn(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); };
-      inNode.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
-      return function () { try { inNode.disconnect(sp); } catch (e) {} try { sp.disconnect(); mute.disconnect(); } catch (e) {} sp.onaudioprocess = null; };
+      from.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+      return function () { try { from.disconnect(sp); } catch (e) {} try { sp.disconnect(); mute.disconnect(); } catch (e) {} sp.onaudioprocess = null; };
     },
     store: function () { return store; }, save: save,
+    startTab: startTab, endTab: endTab, canTab: canTab,
     ctx: function () { return ctx; }, chime: chime,
     // 音を 出す だけ（マイクは つかわない）：リズムの れんしゅう
     startOut: async function () { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} } return true; },

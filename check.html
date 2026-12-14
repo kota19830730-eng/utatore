@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e4ff3c">
+<title>うたトレ ・ ガイドバーを音で確かめる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<!-- ガイドバーの確かめ（v0.15 の調べもの）：保存したガイドバーを「ピー」の音で鳴らしながら、同じ動画を流す。
+     ピーが歌手と同じ動きなら バーの中身は正しい（ずれは Pixel で見せるとき）。ちがえば バーの中身がまちがい。
+     バーは この端末の記録（utatore-v1）か、#g= のリンクから読む。どこにも送らない。アプリの画面には出さない（直接開くページ） -->
+<style>
+  :root { --y: #e4ff3c; --k: #0c0c0c; --w: #f4f4f0; --g: #8a8a84; --d: #3b3b37; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--k); color: var(--w); font-family: 'Noto Sans JP', sans-serif; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+  .num { font-family: 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; }
+  header { background: var(--y); color: var(--k); padding: 18px 18px 16px; }
+  header small { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .12em; font-size: 13px; }
+  header h1 { font-weight: 900; font-size: 24px; line-height: 1.25; margin-top: 2px; }
+  header p { font-size: 14px; line-height: 1.6; margin-top: 8px; }
+  main { padding: 14px 18px 40px; max-width: 760px; margin: 0 auto; }
+  h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .12em; font-size: 13px; color: var(--g); margin: 18px 0 8px; }
+  .list button { display: flex; width: 100%; align-items: center; gap: 10px; background: none; color: var(--w); border: 0; border-top: 1px solid var(--d); padding: 12px 2px; text-align: left; font: inherit; font-size: 15px; cursor: pointer; }
+  .list button:last-child { border-bottom: 1px solid var(--d); }
+  .list button span { flex: 1; }
+  .list button b { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; color: var(--g); font-size: 15px; }
+  .list button.is-on { color: var(--y); }
+  .empty { color: var(--g); font-size: 14px; line-height: 1.6; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; min-width: 0; background: #1b1b19; color: var(--w); border: 1px solid var(--d); padding: 10px; font: inherit; font-size: 14px; border-radius: 0; }
+  .btn { background: var(--y); color: var(--k); border: 0; font: inherit; font-weight: 900; font-size: 16px; padding: 12px 18px; cursor: pointer; border-radius: 0; }
+  .btn.sub { background: var(--d); color: var(--w); font-weight: 700; font-size: 14px; }
+  .yt { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; margin-top: 4px; }
+  .yt iframe, .yt > div { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .now { display: flex; align-items: baseline; gap: 14px; margin-top: 12px; }
+  .now .num { font-size: 56px; line-height: 1; color: var(--y); min-width: 3.2em; }
+  .now .num.off { color: var(--d); }
+  .now div { font-size: 14px; color: var(--g); line-height: 1.5; }
+  canvas { display: block; width: 100%; height: 200px; background: #151513; margin-top: 10px; }
+  .ctl { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 6px 10px; margin-top: 14px; font-size: 14px; }
+  .ctl output { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--y); }
+  .seg { display: flex; gap: 0; }
+  .seg button { flex: 1; background: none; border: 1px solid var(--d); color: var(--w); font: inherit; font-size: 14px; padding: 8px 4px; cursor: pointer; border-radius: 0; }
+  .seg button.is-on { background: var(--w); color: var(--k); font-weight: 700; }
+  .how { font-size: 14px; line-height: 1.75; color: var(--w); }
+  .how { padding-left: 1.3em; }
+  .how li { margin-top: 4px; }
+  .how b { color: var(--y); }
+  .note { font-size: 13px; color: var(--g); line-height: 1.6; margin-top: 10px; }
+  .msg { color: var(--y); font-size: 14px; margin-top: 8px; min-height: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <small>UTATORE ・ GUIDE CHECK</small>
+  <h1>ガイドバーを音で確かめる</h1>
+  <p>保存したガイドバーを「ピー」という音で鳴らしながら、同じ動画を流します。ピーが歌手の声と同じ動きをするかを、耳で確かめてください。</p>
+</header>
+<main>
+  <h2>1 ・ 曲を選ぶ</h2>
+  <div class="list" id="list"></div>
+  <p class="empty" id="empty" hidden>この端末にはガイドバーが保存されていません。うたトレでガイドバーを作るか、パソコンから送られたリンクを下に貼り付けてください。</p>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="link" placeholder="ガイドバーのリンク（…#g=…）を貼り付け" autocomplete="off">
+    <button class="btn sub" id="btnLink" type="button">読む</button>
+  </div>
+  <p class="msg" id="msg"></p>
+
+  <section id="play" hidden>
+    <h2>2 ・ 流して聞く</h2>
+    <div class="yt" id="yt"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="btnGo" type="button">ピーを鳴らして再生</button>
+      <button class="btn sub" id="btnBack" type="button">10秒もどす</button>
+    </div>
+    <div class="now"><span class="num off" id="nowNote">--</span><div id="nowInfo">動画の 0:00</div></div>
+    <canvas id="lane"></canvas>
+    <div class="ctl">
+      <span>ピーの時間</span><input type="range" id="lag" min="-1" max="1" step="0.05" value="0"><output id="lagV">0.00秒</output>
+      <span>ピーの音量</span><input type="range" id="pv" min="0" max="100" step="5" value="35"><output id="pvV">35</output>
+      <span>動画の音量</span><input type="range" id="vv" min="0" max="100" step="5" value="60"><output id="vvV">60</output>
+    </div>
+    <div class="ctl" style="grid-template-columns:7.5em 1fr">
+      <span>ピーの高さ</span>
+      <div class="seg" id="oct"><button type="button" data-o="-12">1つ下</button><button type="button" data-o="0" class="is-on">そのまま</button><button type="button" data-o="12">1つ上</button></div>
+    </div>
+    <p class="note" id="meta"></p>
+
+    <h2>3 ・ 聞き分け方</h2>
+    <ol class="how">
+      <li>ピーが<b>歌手と同じメロディ</b>で上がり下がりする → バーは正しい。ずれの原因はスマホで見せるとき（時間かオクターブ）。</li>
+      <li>メロディは同じだが<b>ピーが少し早い・遅い</b> → 「ピーの時間」を動かして、ぴったりになる数字を教えてください。</li>
+      <li>ピーが<b>ちがう音・ちがう動き</b>をする → バーの中身がまちがい。何秒あたりかを教えてください。</li>
+    </ol>
+    <p class="note">「ピーの高さ」は聞きやすい高さに変えるだけです（判定には関係しません）。この確かめは動画を流すだけで、マイクは使いません。声や記録はどこにも送りません。</p>
+  </section>
+</main>
+
+<script src="js/pitch.js"></script>
+<script src="js/song.js"></script>
+<script src="js/melody.js"></script>
+<script src="js/share.js"></script>
+<script>
+(function () {
+  'use strict';
+  const ME = window.UTMelody, SH = window.UTShare, KEY = 'utatore-v1';
+  const $ = function (id) { return document.getElementById(id); };
+  const NAMES = ['ド', 'ド#', 'レ', 'レ#', 'ミ', 'ファ', 'ファ#', 'ソ', 'ソ#', 'ラ', 'ラ#', 'シ'];
+  const EN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  function nm(m) { return NAMES[m % 12]; }
+  function en(m) { return EN[m % 12] + (Math.floor(m / 12) - 1); }
+  function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function store() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+
+  let G = null;            // いま確かめるガイド { id, title, notes, tune, ai, cov, from }
+  let player = null, ytState = -1, apiP = null;
+  let ctx = null, osc = null, amp = null, curM = null;
+  let lag = 0, oct = 0, pv = 0.35;
+  const clk = { base: 0, at: 0, last: -1 };
+
+  /* ---------- 曲の一覧 ---------- */
+  function guides() {
+    const st = store(), gs = st.guides || {}, titles = {};
+    (st.ytList || []).forEach(function (p) { titles[p.id] = p.title; });
+    return Object.keys(gs).map(function (id) {
+      const g = gs[id];
+      if (!(g && g.n && g.n.length)) return null;
+      let notes = ME.unpack(g.n);
+      if (!(g.v >= ME.VER)) notes = ME.simplify(notes);   // アプリと同じ読み方
+      return { id: id, title: titles[id] || '', notes: notes, tune: g.tune || 0, ai: !!g.ai, cov: g.cov || 0, from: !!g.from, at: g.at || 0 };
+    }).filter(Boolean).sort(function (a, b) { return b.at - a.at; });
+  }
+  function renderList() {
+    const l = guides(), box = $('list');
+    box.innerHTML = '';
+    l.forEach(function (g) {
+      const b = document.createElement('button'); b.type = 'button';
+      const s = document.createElement('span'); s.textContent = g.title || ('YouTubeの動画 ' + g.id);
+      const n = document.createElement('b'); n.textContent = g.notes.length + '本' + (g.from ? '・受信' : '');
+      b.appendChild(s); b.appendChild(n);
+      if (G && G.id === g.id) b.classList.add('is-on');
+      b.addEventListener('click', function () { pick(g); });
+      box.appendChild(b);
+    });
+    $('empty').hidden = !!l.length;
+  }
+  function fromLink(s) {
+    const m = String(s || '').match(/(?:#|&)g=([A-Za-z0-9_-]+)/);
+    const g = m && SH.decode(m[1]);
+    if (!g) return null;
+    return { id: g.id, title: g.title, notes: g.notes, tune: g.tune, ai: g.ai, cov: g.cov, from: true, link: true };
+  }
+  $('btnLink').addEventListener('click', function () {
+    const g = fromLink($('link').value);
+    if (!g) { $('msg').textContent = 'リンクが読み取れませんでした。#g= から最後まで入っているか確かめてください。'; return; }
+    pick(g);
+  });
+
+  function pick(g) {
+    G = g; curM = null;
+    $('msg').textContent = '';
+    renderList();
+    const lo = g.notes.reduce(function (a, n) { return Math.min(a, n.m); }, 200), hi = g.notes.reduce(function (a, n) { return Math.max(a, n.m); }, 0);
+    const end = g.notes[g.notes.length - 1].t1;
+    $('meta').textContent = (g.title || 'YouTubeの動画') + '　／　バー ' + g.notes.length + '本・' + mmss(g.notes[0].t0) + '〜' + mmss(end)
+      + '・音域 ' + nm(lo) + '（' + en(lo) + '）〜' + nm(hi) + '（' + en(hi) + '）'
+      + '・聞き取り ' + (g.ai ? 'AI' : 'かんたん') + '・チューニング ' + (g.tune > 0 ? '+' : '') + Math.round(g.tune) + 'セント' + (g.link ? '・リンクから' : g.from ? '・受信したバー' : '');
+    $('play').hidden = false;
+    mount();
+    size();
+    $('play').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- YouTube（アプリと同じ読み方） ---------- */
+  function loadApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (!apiP) apiP = new Promise(function (res, rej) {
+      const tag = document.createElement('script');
+      const timer = setTimeout(function () { apiP = null; rej(); }, 12000);
+      window.onYouTubeIframeAPIReady = function () { clearTimeout(timer); res(); };
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = function () { clearTimeout(timer); apiP = null; rej(); };
+      document.head.appendChild(tag);
+    });
+    return apiP;
+  }
+  function mount() {
+    try { if (player && player.destroy) player.destroy(); } catch (e) {}
+    player = null; ytState = -1; clk.last = -1;
+    const box = $('yt'), my = G;
+    box.innerHTML = '';
+    const holder = document.createElement('div'); box.appendChild(holder);
+    loadApi().then(function () {
+      if (G !== my) return;
+      const vars = { playsinline: 1, rel: 0 };
+      if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+      player = new window.YT.Player(holder, {
+        host: 'https://www.youtube-nocookie.com', videoId: my.id, width: '100%', height: '100%', playerVars: vars,
+        events: {
+          onReady: function () { try { player.setVolume(+$('vv').value); } catch (e) {} },
+          onStateChange: function (e) { if (G === my) ytState = e.data; },
+          onError: function () { if (G === my) $('msg').textContent = 'この動画は再生できませんでした。'; }
+        }
+      });
+    }, function () { $('msg').textContent = 'YouTubeに接続できませんでした。'; });
+  }
+  // 動画の何秒めか（アプリの vsec と同じ：0.25 秒きざみの時間のあいだを時計で進める）
+  function vsec(t) {
+    let s = null;
+    try { s = player && player.getCurrentTime ? player.getCurrentTime() : null; } catch (e) {}
+    if (!(typeof s === 'number' && isFinite(s) && s >= 0)) return clk.last < 0 ? 0 : clk.base;
+    const est = clk.base + (t - clk.at) / 1000;
+    if (clk.last < 0 || ytState !== 1) { clk.base = s; clk.at = t; }
+    else if (s !== clk.last) {
+      const err = s - est;
+      if (Math.abs(err) > 0.35) { clk.base = s; clk.at = t; } else { clk.base = est + err * 0.3; clk.at = t; }
+    }
+    clk.last = s;
+    return ytState === 1 ? clk.base + (t - clk.at) / 1000 : s;
+  }
+
+  /* ---------- ピー ---------- */
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      osc = ctx.createOscillator(); osc.type = 'triangle';
+      amp = ctx.createGain(); amp.gain.value = 0;
+      osc.connect(amp); amp.connect(ctx.destination); osc.start();
+    }
+    if (ctx.state !== 'running') ctx.resume();
+  }
+  function hz(m) { return 440 * Math.pow(2, (m + oct - 69 + (G ? G.tune : 0) / 100) / 12); }
+  function beep(m) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (m == null) { amp.gain.setTargetAtTime(0, t, 0.015); curM = null; return; }
+    if (m !== curM) { osc.frequency.setTargetAtTime(hz(m), t, 0.004); curM = m; }
+    amp.gain.setTargetAtTime(pv * 0.5, t, 0.01);
+  }
+  $('btnGo').addEventListener('click', function () {
+    audio();
+    try { if (ytState === 1) player.pauseVideo(); else player.playVideo(); } catch (e) {}
+  });
+  $('btnBack').addEventListener('click', function () {
+    audio();
+    try { player.seekTo(Math.max(0, player.getCurrentTime() - 10), true); clk.last = -1; } catch (e) {}
+  });
+  document.addEventListener('pointerdown', function () { if (ctx && ctx.state !== 'running') ctx.resume(); });
+  $('lag').addEventListener('input', function () { lag = +this.value; $('lagV').textContent = (lag > 0 ? '+' : '') + lag.toFixed(2) + '秒'; });
+  $('pv').addEventListener('input', function () { pv = this.value / 100; $('pvV').textContent = this.value; curM = null; });
+  $('vv').addEventListener('input', function () { $('vvV').textContent = this.value; try { player.setVolume(+this.value); } catch (e) {} });
+  Array.prototype.forEach.call(document.querySelectorAll('#oct button'), function (b) {
+    b.addEventListener('click', function () {
+      oct = +b.dataset.o; curM = null;
+      Array.prototype.forEach.call(document.querySelectorAll('#oct button'), function (x) { x.classList.toggle('is-on', x === b); });
+    });
+  });
+
+  /* ---------- 画面：前後 4 秒のバーと、いまの線 ---------- */
+  const cv = $('lane');
+  let W = 0, H = 0;
+  function size() {
+    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+  }
+  window.addEventListener('resize', size);
+  function draw(ps, cur) {
+    const r = cv.getBoundingClientRect();
+    if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1) size();
+    if (!W) return;
+    const c = cv.getContext('2d'), SPAN = 4, X0 = W * 0.3, PX = (W - X0) / SPAN;
+    c.clearRect(0, 0, W, H);
+    const vis = G.notes.filter(function (n) { return n.t1 > ps - X0 / PX && n.t0 < ps + SPAN; });
+    let lo = 200, hi = 0;
+    vis.forEach(function (n) { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); });
+    if (!vis.length) { lo = 60; hi = 72; }
+    const mid = (lo + hi) / 2, rows = Math.max(14, hi - lo + 4), rh = H / rows;
+    const y = function (m) { return H / 2 - (m - mid) * rh; };
+    // ドの線
+    c.fillStyle = '#2a2a27'; c.font = '700 11px "Barlow Condensed", sans-serif';
+    for (let m = Math.floor(mid - rows / 2); m <= mid + rows / 2; m++) if (m % 12 === 0) { c.fillRect(0, y(m), W, 1); c.fillStyle = '#5a5a55'; c.fillText(en(m), 4, y(m) - 3); c.fillStyle = '#2a2a27'; }
+    vis.forEach(function (n) {
+      const x = X0 + (n.t0 - ps) * PX, w = Math.max(2, (n.t1 - n.t0) * PX);
+      c.fillStyle = n === cur ? '#e4ff3c' : n.t1 < ps ? '#3b3b37' : '#8a8a84';
+      c.fillRect(x, y(n.m) - rh / 2 + 1, w, Math.max(3, rh - 2));
+    });
+    c.fillStyle = '#f4f4f0'; c.fillRect(X0 - 1, 0, 2, H);
+  }
+
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!G) return;
+    const t = performance.now(), ps = vsec(t), q = ps + lag;
+    const hit = ytState === 1 ? ME.at(G.notes, q, 0) : [];
+    const cur = hit[0] || null;
+    beep(cur ? cur.m : null);
+    const el = $('nowNote');
+    el.textContent = cur ? nm(cur.m + oct) : '--';
+    el.classList.toggle('off', !cur);
+    const st = ytState === 1 ? '' : ytState === 2 ? '（一時停止中）' : ytState === 3 ? '（読み込み中）' : player ? '（再生を押してください）' : '（動画を読み込み中）';
+    $('nowInfo').textContent = '動画の ' + mmss(ps) + st + (cur ? '　バーの音 ' + en(cur.m) : '');
+    $('btnGo').textContent = ytState === 1 ? '一時停止' : 'ピーを鳴らして再生';
+    draw(q, cur);
+  }
+
+  // リンクで開かれたら、そのバーをすぐ選ぶ（保存はしない）
+  renderList();
+  const first = fromLink(location.hash);
+  if (first) pick(first);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

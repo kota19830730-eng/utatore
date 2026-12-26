@@ -7,7 +7,7 @@
   const P = window.UTPitch;
   const $ = function (id) { return document.getElementById(id); };
   const KEY = 'utatore-v1';
-  const VERSION = '0.14';
+  const VERSION = '0.16';
   const ROUNDS = 5;
   const IN_TOL = 0.5;        // ぴったり＝半音の半分いない
   const HOLD_MS = 1000;      // ぴったりをこれだけのばせたらできた
@@ -157,7 +157,10 @@
   }
 
   /* ---------- じゅんび ---------- */
+  let rangeThen = null, rangeBack = null;   // 01 メロディから 測るとき（measure）
+  function measure(then, back) { startRange(); rangeThen = then; rangeBack = back; $('rangeLbl').textContent = '01 ・ MELODY'; }
   function startRange() {
+    rangeThen = rangeBack = null; $('rangeLbl').textContent = '02 ・ PITCH';
     rangeGot = []; recent = [];
     $('ring').style.setProperty('--p', 0);
     $('ringTxt').textContent = '待機中';
@@ -173,7 +176,7 @@
       // 声のはんいのまん中に近づける（低すぎ・高すぎのお手本は出しにくい）
       store.base = Math.max(45, Math.min(74, Math.round(P.median(rangeGot))));
       save();
-      startMatch();
+      if (rangeThen) { const f = rangeThen; rangeThen = rangeBack = null; f(); } else startMatch();
     }
   }
 
@@ -342,7 +345,7 @@
   window.addEventListener('resize', function () { if (screen === 'match') sizeLane(); });
 
   const tickers = {};
-  $('btnRangeBack').addEventListener('click', function () { show('home'); });
+  $('btnRangeBack').addEventListener('click', function () { const b = rangeBack; rangeThen = rangeBack = null; if (b) b(); else show('home'); });
   $('btnHome1').addEventListener('click', function () { show('home'); });
   $('verTxt').textContent = 'v' + VERSION;
   $('btnStart').addEventListener('click', async function () {
@@ -354,7 +357,7 @@
   $('btnAgain').addEventListener('click', async function () { if (await startAudio()) startMatch(); });
   $('btnRange').addEventListener('click', async function () { if (await startAudio()) startRange(); });
 
-  if (sim) { if (/fresh/.test(location.hash)) { store = {}; } startAudio().then(function () { if (/home/.test(location.hash) || /^(song|steady|rhythm)/.test(sim)) return; if (store.base && !/range/.test(location.hash)) startMatch(); else startRange(); }); }
+  if (sim) { if (/fresh/.test(location.hash)) { store = {}; } startAudio().then(function () { if (/home/.test(location.hash) || /^(song|steady|rhythm|melo)/.test(sim)) return; if (store.base && !/range/.test(location.hash)) startMatch(); else startRange(); }); }
   window.UT = { state: function () { return { screen: screen, S: S, store: store }; } };
   // 曲に合わせて歌う（songui.js）がつかう入口
   window.UTApp = {
@@ -371,7 +374,8 @@
       from.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
       return function () { try { from.disconnect(sp); } catch (e) {} try { sp.disconnect(); mute.disconnect(); } catch (e) {} sp.onaudioprocess = null; };
     },
-    store: function () { return store; }, save: save,
+    store: function () { return store; }, save: save, measure: measure,
+    sink: function () { return analyser; },   // 調べ用（にせの声を 本物の音の道へ）
     startTab: startTab, endTab: endTab, canTab: canTab,
     ctx: function () { return ctx; }, chime: chime,
     // 音を 出す だけ（マイクは つかわない）：リズムの れんしゅう

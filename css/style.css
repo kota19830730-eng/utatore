@@ -173,6 +173,25 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .has-yt .tp .n { font-size: 64px; margin-top: 0; }
 .has-yt .tp .n small { font-size: 12px; }
 
+/* ---------- 01 メロディ（v0.16） ---------- */
+#scr-mlist, #scr-mres { overflow-y: auto; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.opt > span { font-size: 14px; font-weight: 700; }
+.opt .seg { margin: 0; border-color: var(--fg); }
+.opt .seg button { font: 900 14px var(--jp); color: var(--fg); border-color: var(--fg); min-width: 48px; }
+.opt .seg button.is-on { background: var(--k); color: var(--y); }
+#mModeNote { margin-top: 8px; }
+.ls--tunes { margin-top: 14px; }
+.ls--tunes .it { flex: none; padding: 9px 0 10px; }
+.link { font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.links { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.phs { margin-top: 14px; border-bottom: 2px solid var(--fg); }
+#scr-msing .n { font-size: 84px; }
+#scr-msing .tp { display: flex; justify-content: space-between; align-items: flex-end; }
+#scr-msing .tp .step { flex-direction: column; align-items: flex-start; gap: 0; }
+#mSongName { font: 900 22px var(--jp); letter-spacing: 0; color: var(--w); }
+#scr-mres .n { font-size: 130px; }
+
 @media (min-height: 860px) and (max-width: 699px) {
   .hero .n { font-size: 196px; }
   .hero .ttl { font-size: 34px; }
@@ -201,4 +220,14 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
   .say { font-size: 30px; }
   .hint { font-size: 16px; }
   .has-yt .tp .n { font-size: 84px; }
+}
+/* 01 メロディ：数字の大きさは 上の @media より あとで 決める */
+#scr-msing .n { font-size: 84px; }
+@media (max-height: 700px) { #scr-msing .n { font-size: 64px; } }
+@media (max-height: 860px) and (max-width: 699px) {   /* ホームが 5 つに ふえたので 少し つめる */
+  #scr-home .n { font-size: 112px; }
+  #scr-home .hero { margin-top: 12px; }
+  #scr-home .it { padding: 6px 0 7px; }
+  #scr-home .it__t b { font-size: 19px; }
+  #scr-home .it em { font-size: 34px; }
 }

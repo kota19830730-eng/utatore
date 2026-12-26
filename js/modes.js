@@ -53,11 +53,13 @@
 
   /* ---------- はじめの画面：前回のきろく ---------- */
   window.UTHome = function () {
-    const st = A.sim && /demo/.test(location.hash) ? { songLog: [{ rate: 72 }], log: [{ ok: 4, n: 5 }], steadyLog: [{ wobble: 18 }], rhythmLog: [{ sd: 31 }] } : A.store();
+    const st = A.sim && /demo/.test(location.hash) ? { songLog: [{ rate: 72 }], log: [{ ok: 4, n: 5 }], steadyLog: [{ wobble: 18 }], rhythmLog: [{ sd: 31 }], melo: { recent: { name: 'ふるさと', pct: 78 } } } : A.store();
     const s = last(st.songLog), m = last(st.log), sd = last(st.steadyLog), r = last(st.rhythmLog);
     function put(id, v, unit) { $(id).textContent = v == null ? '--' : v; const u = $(id + 'U'); if (u) u.textContent = v == null ? '' : unit; }
     put('recSong', s ? s.rate : null, '% 一致');
-    $('recSongLbl').textContent = s ? '前回' : '記録なし';
+    const me = st.melo && st.melo.recent;
+    put('recMelo', me ? me.pct : null, '% 一致');
+    $('recMeloLbl').textContent = me ? '前回　' + me.name : '記録なし';
     put('recMatch', m ? m.ok : null, m ? '/' + m.n : '');
     put('recSteady', sd ? '±' + sd.wobble : null, 'CENT');
     put('recRhythm', r ? '±' + r.sd : null, 'MS');

@@ -573,7 +573,7 @@
     if (quiet) return;   // 仕上げのあいだに ほかの画面へ行った：保存だけ
     const v = src, lo = g.notes.reduce(function (a, n) { return Math.min(a, n.m); }, 200), hi = g.notes.reduce(function (a, n) { return Math.max(a, n.m); }, 0);
     window.UTOut({
-      label: '01 ・ SONG ・ GUIDE',
+      label: '05 ・ SONG ・ GUIDE',
       head: good ? '<span>ガイドバー</span><b>' + g.notes.length + '</b><small>本を記録</small>' : '<em>メロディをあまり拾えませんでした</em>',
       rate: good ? 'ガイド完成' : '',
       rows: (good ? [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: 'バーのある時間', v: Math.round(g.cov * 100) + '%' }] : [{ k: '聞いた長さ', v: mmss(g.dur) }, { k: '拾えたバー', v: g.notes.length + '本' }])
